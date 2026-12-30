@@ -180,8 +180,31 @@ describe('milestones', () => {
 
   it('lists everything unearned before the first session, without pot entries when there is no pot', () => {
     const list = milestones(program, [], null)
-    expect(list.map((m) => m.id)).toEqual(['first', 'run3', 'run7', 'run14', 'level1', 'level2', 'level3'])
+    expect(list.map((m) => m.id)).toEqual([
+      'first', 'run3', 'run7', 'run14', 'level1', 'level2', 'level3',
+      'calm5', 'self-sleep', 'self-overhead', 'self-pushup', 'self-pullup', 'sym-one', 'sym-all',
+    ])
     expect(earned(list)).toEqual([])
+  })
+
+  it('earns a hand-marked recovery badge and keeps its date', () => {
+    const list = milestones({ ...program, selfBadges: { 'self-sleep': '2027-01-09' } }, [], null)
+    const badge = list.find((m) => m.id === 'self-sleep')!
+    expect(badge).toMatchObject({ earned: true, manual: true, date: '2027-01-09' })
+    expect(earned(list)).toEqual(['self-sleep'])
+  })
+
+  it('earns the quiet-sessions badge at five sessions with pain 0 or 1, not before', () => {
+    const quiet = (n: number) => Array.from({ length: n }, (_, i) => session(`2027-01-${String(4 + i * 2).padStart(2, '0')}`, { painDuring: i % 2 }))
+    expect(earned(milestones(program, quiet(4), null))).not.toContain('calm5')
+    expect(earned(milestones(program, [...quiet(4), session('2027-01-20', { painDuring: 4 })], null))).not.toContain('calm5')
+    expect(earned(milestones(program, quiet(5), null))).toContain('calm5')
+  })
+
+  it('offers the clearance badge only when the plan has a gate', () => {
+    const gated = { ...program, days: program.days.map((d, i) => (i === 1 ? { ...d, gate: 'ok to load' } : d)) }
+    expect(milestones(gated, [], null).find((m) => m.id === 'cleared')?.earned).toBe(false)
+    expect(milestones({ ...gated, gatesCleared: ['ok to load'] }, [], null).find((m) => m.id === 'cleared')?.earned).toBe(true)
   })
 
   it('earns runs and levels from logged work', () => {

@@ -97,7 +97,22 @@ export function levels(program: Program): LevelState[] {
 
 // ── Milestones ───────────────────────────────────────────────────────────────
 
-export type Milestone = { id: string; label: string; earned: boolean }
+export type Milestone = {
+  id: string
+  label: string
+  earned: boolean
+  /** Marked by hand: only you know when it happened. */
+  manual?: boolean
+  date?: string
+}
+
+/** Recovery moments the app cannot see. Earned by getting function back. */
+export const SELF_BADGES: { id: string; label: string }[] = [
+  { id: 'self-sleep', label: 'Slept on that side' },
+  { id: 'self-overhead', label: 'Reached overhead, no pain' },
+  { id: 'self-pushup', label: 'First full push-up' },
+  { id: 'self-pullup', label: 'First strict pull-up' },
+]
 
 export function milestones(program: Program, sessions: WorkoutSession[], pot: RewardPot | null): Milestone[] {
   const mine = programSessions(program, sessions)
@@ -111,6 +126,21 @@ export function milestones(program: Program, sessions: WorkoutSession[], pot: Re
   for (const l of levels(program)) {
     out.push({ id: `level${l.week}`, label: `Level ${l.week} complete`, earned: l.status === 'complete' })
   }
+  // Recovery itself: quiet sessions, clearance, hand-marked moments, and symmetry.
+  const calm = mine.filter((s) => s.painDuring != null && s.painDuring <= 1).length
+  out.push({ id: 'calm5', label: '5 sessions at pain 0 or 1', earned: calm >= 5 })
+  if (program.days.some((d) => d.gate)) {
+    out.push({ id: 'cleared', label: 'Cleared to add load', earned: (program.gatesCleared ?? []).length > 0 })
+  }
+  for (const b of SELF_BADGES) {
+    const date = program.selfBadges?.[b.id]
+    out.push({ ...b, earned: date != null, manual: true, date })
+  }
+  const pcts = symmetry(program, sessions)
+    .map((r) => r.pct)
+    .filter((p): p is number => p != null)
+  out.push({ id: 'sym-one', label: '90% on one move', earned: pcts.some((p) => p >= 90) })
+  out.push({ id: 'sym-all', label: '90% on every move', earned: pcts.length >= 3 && pcts.every((p) => p >= 90) })
   if (pot) {
     // Round numbers on the way up, then the full pot.
     const steps = [...new Set([Math.round((pot.cap * 0.3) / 50) * 50, Math.round((pot.cap * 0.6) / 50) * 50, pot.cap])]
@@ -254,6 +284,10 @@ export function buildSummary(
   if (pot) lines.push(`Days shown up: ${pot.daysShownUp}. Current streak: ${pot.streak}.`)
   const advice = progressionAdvice(program, sessions)
   if (advice) lines.push(`App flag: ${advice.reason}`)
+  const marked = SELF_BADGES.filter((b) => program.selfBadges?.[b.id])
+  if (marked.length > 0) {
+    lines.push(`Recovery moments: ${marked.map((b) => `${b.label.toLowerCase()} (${program.selfBadges![b.id]})`).join(', ')}.`)
+  }
   for (const d of program.decisions ?? []) {
     lines.push(`Decision for week ${d.week} (${d.date}): ${d.choice === 'up' ? 'move up' : d.choice === 'repeat' ? 'repeat the week' : 'back off'}${d.note ? ` — ${d.note}` : ''}`)
   }

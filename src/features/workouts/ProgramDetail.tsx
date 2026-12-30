@@ -15,6 +15,7 @@ import PathMap from '../rehab/PathMap'
 import BadgeGrid from '../rehab/BadgeGrid'
 import { PainBars, SymmetryTrend } from '../rehab/Charts'
 import StreakCalendar from '../rehab/StreakCalendar'
+import MorningReminder from '../rehab/MorningReminder'
 import CoachTab from '../rehab/CoachTab'
 import { Flame, Map as MapIcon, Medal, MessageCircle, Sun, TrendingUp } from 'lucide-react'
 import '../rehab/rehab.css'
@@ -278,6 +279,8 @@ export default function ProgramDetail({
         />
       )}
 
+      {dashboard && <MorningReminder program={program} compact />}
+
       {!dashboard && pot && (
         <Card className="space-y-2 border-amber-500/30">
           <div className="flex items-center justify-between gap-3">
@@ -383,12 +386,24 @@ export default function ProgramDetail({
       )}
 
       {dashboard && tab === 'streak' && (
-        <StreakCalendar program={program} pot={pot} sessions={sessions} dailyRoutine={dailyRoutine} onStartDaily={startDaily} />
+        <>
+          <StreakCalendar program={program} pot={pot} sessions={sessions} dailyRoutine={dailyRoutine} onStartDaily={startDaily} />
+          <MorningReminder program={program} />
+        </>
       )}
 
       {dashboard && tab === 'badges' && (
         <>
-          <BadgeGrid badges={milestones(program, sessions, pot)} next={nextStreakGoal(program, sessions)} />
+          <BadgeGrid
+            badges={milestones(program, sessions, pot)}
+            next={nextStreakGoal(program, sessions)}
+            onMark={(id, date) => {
+              const next = { ...(program.selfBadges ?? {}) }
+              if (date) next[id] = date
+              else delete next[id]
+              updateProgram(program.id, { selfBadges: next })
+            }}
+          />
           <section className="rehab-rise space-y-1.5 rounded-3xl bg-emerald-400/10 p-4 text-sm text-slate-200">
             <p className="text-lg font-black text-emerald-300">Program total</p>
             <p className="flex justify-between">

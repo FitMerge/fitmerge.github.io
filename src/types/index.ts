@@ -107,6 +107,10 @@ export type Program = {
   recoveringSide?: 'L' | 'R'
   /** Calls made on the plan (by you, Claude or a PT), newest last. */
   decisions?: CoachDecision[]
+  /** Recovery moments marked by hand (badge id to the date it happened). */
+  selfBadges?: Record<string, string>
+  /** Time of the morning calendar reminder, once added ("HH:MM"). */
+  reminderTime?: string
   /** When this was last changed, so sync can keep the newer copy. */
   updatedAt?: number
 }
