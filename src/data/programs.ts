@@ -14,6 +14,8 @@ export type ProgramTemplateDay = {
   week: number
   name: string
   routineKey: string
+  /** Copied onto the installed day — see ProgramDay.gate. */
+  gate?: string
 }
 
 /** A ready-made, installable training program shown in the program library. */
@@ -31,7 +33,12 @@ export type ProgramTemplate = {
   ownerOnly?: boolean
   /** Copied onto the installed program — see `rewardPot`. */
   reward?: ProgramReward
+  /** Copied onto the installed program — see Program.checkIn. */
+  checkIn?: boolean
 }
+
+/** Week 2 adds load, so it waits for a go-ahead from whoever is treating the injury. */
+const CLEARANCE_GATE = 'Your doctor or PT has cleared you for progressive strengthening'
 
 // Weekday indices: 0=Sun, 1=Mon, 2=Tue, 3=Wed, 4=Thu, 5=Fri, 6=Sat.
 
@@ -245,6 +252,7 @@ export const PROGRAM_TEMPLATES: ProgramTemplate[] = [
     ownerOnly: true,
     // Mon, Tue, Wed, Fri, Sat are workout days; Thu and Sun the daily routine is enough.
     reward: { perDay: 10, cap: 350, fullSessionWeekdays: [1, 2, 3, 5, 6] },
+    checkIn: true,
     description:
       'A five-week return to strength after a shoulder or collarbone injury: control and isometrics first, then light loading, strength and power, ending with side-to-side tests (target: recovering side at 90% or more). Three shoulder days and two lower-body days a week, plus a 10-minute daily routine. Not medical advice: get cleared by your doctor or PT before week 2, keep pain at 3 out of 10 or less, never push through sharp pain, and repeat a week if soreness is worse the next morning.',
     routines: [
@@ -495,10 +503,10 @@ export const PROGRAM_TEMPLATES: ProgramTemplate[] = [
       { week: 1, name: 'Shoulder B', routineKey: 'w1-shoulder' },
       { week: 1, name: 'Shoulder A', routineKey: 'w1-shoulder' },
       { week: 1, name: 'Lower + long cardio', routineKey: 'lower' },
-      { week: 2, name: 'Shoulder A', routineKey: 'w2-shoulder' },
+      { week: 2, name: 'Shoulder A', routineKey: 'w2-shoulder', gate: CLEARANCE_GATE },
       { week: 2, name: 'Lower + cardio', routineKey: 'lower' },
-      { week: 2, name: 'Shoulder B', routineKey: 'w2-shoulder' },
-      { week: 2, name: 'Shoulder A', routineKey: 'w2-shoulder' },
+      { week: 2, name: 'Shoulder B', routineKey: 'w2-shoulder', gate: CLEARANCE_GATE },
+      { week: 2, name: 'Shoulder A', routineKey: 'w2-shoulder', gate: CLEARANCE_GATE },
       { week: 2, name: 'Lower + long cardio', routineKey: 'lower' },
       { week: 3, name: 'Shoulder A', routineKey: 'w3-shoulder' },
       { week: 3, name: 'Lower + cardio', routineKey: 'lower' },

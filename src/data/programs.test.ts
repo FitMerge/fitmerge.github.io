@@ -24,7 +24,10 @@ describe('exercise demos', () => {
   it('point only at exercises that exist, over https', () => {
     for (const id of DEMO_EXERCISE_IDS) {
       expect(exerciseIds.has(id), id).toBe(true)
-      expect(demoFor(id)!.url).toMatch(/^https:\/\/static\.exercisedb\.dev\/media\/\w+\.gif$/)
+      const d = demoFor(id)!
+      expect(d.url).toMatch(/^https:\/\//)
+      expect(d.credit.label.length).toBeGreaterThan(3)
+      if (d.kind === 'gif') expect(d.url).toMatch(/^https:\/\/static\.exercisedb\.dev\/media\/\w+\.gif$/)
     }
     expect(demoFor('squat')).toBeUndefined()
   })
@@ -98,5 +101,14 @@ describe('shoulder program equipment', () => {
     }
     // calf-raise is filed under Machine but its note says a step works.
     expect([...outside]).toEqual(['calf-raise'])
+  })
+})
+
+describe('shoulder program safeguards', () => {
+  it('asks for check-ins and gates every week 2 shoulder day, and nothing else', () => {
+    const t = PROGRAM_TEMPLATES.find((p) => p.id === 'shoulder-return-5wk')!
+    expect(t.checkIn).toBe(true)
+    const gated = t.schedule.filter((d) => d.gate)
+    expect(gated.map((d) => `${d.week}:${d.routineKey}`)).toEqual(['2:w2-shoulder', '2:w2-shoulder', '2:w2-shoulder'])
   })
 })

@@ -200,6 +200,7 @@ export const useWorkoutsStore = create<WorkoutsState>()(
           week: d.week,
           name: d.name,
           routineId: routineIdByKey.get(d.routineKey) ?? '',
+          ...(d.gate ? { gate: d.gate } : {}),
         }))
         const program: Program = {
           id: programId,
@@ -209,6 +210,7 @@ export const useWorkoutsStore = create<WorkoutsState>()(
           completedDayIds: [],
           routineIds: newRoutines.map((r) => r.id),
           ...(template.reward ? { reward: template.reward } : {}),
+          ...(template.checkIn ? { checkIn: true } : {}),
         }
         set({
           routines: [...get().routines, ...newRoutines],

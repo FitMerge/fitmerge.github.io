@@ -7,7 +7,7 @@ import { useWorkoutsStore } from '../../store/workouts'
 import { useSettingsStore } from '../../store/settings'
 import { getExerciseById } from '../../data/exercises'
 import { muscleLabel } from '../../data/muscles'
-import { DEMO_CREDIT, demoFor } from '../../data/exerciseMedia'
+import { demoFor } from '../../data/exerciseMedia'
 import { epley1RM } from '../progress/utils'
 import { weightUnitLabel } from './utils'
 import type { WorkoutSession } from '../../types'
@@ -74,23 +74,33 @@ export default function ExerciseDetailSheet({ exerciseId, onClose, onViewProgres
 
         {demo && !demoFailed && (
           <figure className="space-y-1.5">
-            <div className="flex justify-center rounded-xl bg-white p-2">
-              <img
-                src={demo.url}
-                alt={`${exercise.name} demonstration`}
-                width={180}
-                height={180}
-                loading="lazy"
-                referrerPolicy="no-referrer"
-                onError={() => setDemoFailed(true)}
-                className="h-44 w-44 object-contain"
-              />
+            <div className="flex justify-center overflow-hidden rounded-xl bg-white p-2">
+              {demo.kind === 'video' ? (
+                <video
+                  src={demo.url}
+                  autoPlay
+                  muted
+                  loop
+                  playsInline
+                  onError={() => setDemoFailed(true)}
+                  className="max-h-56 w-full object-contain"
+                />
+              ) : (
+                <img
+                  src={demo.url}
+                  alt={`${exercise.name} demonstration`}
+                  loading="lazy"
+                  referrerPolicy="no-referrer"
+                  onError={() => setDemoFailed(true)}
+                  className={demo.kind === 'gif' ? 'h-44 w-44 object-contain' : 'max-h-72 w-full object-contain'}
+                />
+              )}
             </div>
             {demo.variant && <p className="text-xs text-amber-300">{demo.variant}</p>}
             <figcaption className="text-[11px] text-slate-500">
               Demo:{' '}
-              <a href={DEMO_CREDIT.url} target="_blank" rel="noreferrer" className="underline">
-                {DEMO_CREDIT.label}
+              <a href={demo.credit.url} target="_blank" rel="noreferrer" className="underline">
+                {demo.credit.label}
               </a>
             </figcaption>
           </figure>

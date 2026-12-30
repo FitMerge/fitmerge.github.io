@@ -72,6 +72,8 @@ export type ProgramDay = {
   week: number
   name: string
   routineId: string
+  /** A condition to confirm once before starting this day, e.g. a clearance. */
+  gate?: string
 }
 
 /** A multi-week guided training plan — an ordered list of workout days you follow. */
@@ -87,6 +89,10 @@ export type Program = {
   routineIds?: string[]
   /** Optional self-set incentive: an amount banked per day you show up, to a cap. */
   reward?: ProgramReward
+  /** Ask for pain and next-morning soreness after this program's sessions. */
+  checkIn?: boolean
+  /** Gate texts already confirmed — see ProgramDay.gate. */
+  gatesCleared?: string[]
 }
 
 /** A personal "show up and get paid" tally. Display only — no money moves. */
@@ -126,6 +132,10 @@ export type WorkoutSession = {
   startedAt: number
   finishedAt?: number
   entries: WorkoutSessionEntry[]
+  /** Worst pain during the session, 0 to 10. Asked only by programs with checkIn. */
+  painDuring?: number
+  /** Soreness the morning after, 0 to 10. */
+  sorenessNextDay?: number
   /** True for sessions created via Health Data Connect import (Apple Health, Garmin, FitMerge JSON). */
   imported?: boolean
   /** Minutes — used for imported sessions where entries (and thus timers) are empty. */

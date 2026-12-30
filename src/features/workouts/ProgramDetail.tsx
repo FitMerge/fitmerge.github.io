@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { Check, ChevronLeft, Pencil, PiggyBank } from 'lucide-react'
 import Card from '../../components/Card'
 import Button from '../../components/Button'
@@ -6,6 +6,9 @@ import { useWorkoutsStore } from '../../store/workouts'
 import { todayISO } from '../../lib/date'
 import { lastWeightForExercise } from './utils'
 import { rewardPot } from './rewardPot'
+import { gateBlocks, previousWeekDay } from './checkIn'
+import CheckInCard from './CheckInCard'
+import Sheet from '../../components/Sheet'
 import type { ProgramDay, WorkoutSessionEntry } from '../../types'
 
 type ProgramDetailProps = {
@@ -21,6 +24,8 @@ export default function ProgramDetail({ programId, onStartSession, onEdit, onDon
   const sessions = useWorkoutsStore((s) => s.sessions)
   const startSession = useWorkoutsStore((s) => s.startSession)
   const setActiveProgram = useWorkoutsStore((s) => s.setActiveProgram)
+  const updateProgram = useWorkoutsStore((s) => s.updateProgram)
+  const [gatedDay, setGatedDay] = useState<ProgramDay | null>(null)
 
   const program = programs.find((p) => p.id === programId)
 
@@ -46,7 +51,13 @@ export default function ProgramDetail({ programId, onStartSession, onEdit, onDon
     )
   }
 
-  function startDay(day: ProgramDay) {
+  // `countsAs` is the program day this session ticks off. Repeating last week
+  // behind a gate passes none, so the gated day stays open.
+  function startDay(day: ProgramDay, opts: { skipGate?: boolean; repeat?: boolean } = {}) {
+    if (!opts.skipGate && !opts.repeat && gateBlocks(program!, day)) {
+      setGatedDay(day)
+      return
+    }
     const routine = routines.find((r) => r.id === day.routineId)
     if (!routine) return
     const entries: WorkoutSessionEntry[] = routine.items.map((item) => ({
@@ -60,8 +71,8 @@ export default function ProgramDetail({ programId, onStartSession, onEdit, onDon
     setActiveProgram(program!.id)
     startSession({
       routineId: routine.id,
-      programDayId: day.id,
-      name: `${program!.name} · ${day.name}`,
+      ...(opts.repeat ? {} : { programDayId: day.id }),
+      name: `${program!.name} · ${day.name}${opts.repeat ? ' (repeat)' : ''}`,
       date: todayISO(),
       startedAt: Date.now(),
       entries,
@@ -133,6 +144,8 @@ export default function ProgramDetail({ programId, onStartSession, onEdit, onDon
         </Card>
       )}
 
+      <CheckInCard programId={program.id} />
+
       {nextDay && (
         <Card className="bg-gradient-to-br from-emerald-500/15 to-slate-900 border-emerald-500/30 space-y-3">
           <div>
@@ -193,6 +206,41 @@ export default function ProgramDetail({ programId, onStartSession, onEdit, onDon
           </div>
         </div>
       ))}
+
+      <Sheet open={gatedDay != null} onClose={() => setGatedDay(null)} title="Before you add load">
+        {gatedDay && (
+          <div className="space-y-3 p-1">
+            <p className="text-sm text-slate-200">Week {gatedDay.week} adds load. Confirm this first:</p>
+            <p className="rounded-xl bg-slate-800/60 p-3 text-sm font-medium text-slate-100">{gatedDay.gate}</p>
+            <Button
+              variant="primary"
+              full
+              onClick={() => {
+                const day = gatedDay
+                updateProgram(program.id, { gatesCleared: [...(program.gatesCleared ?? []), day.gate!] })
+                setGatedDay(null)
+                startDay(day, { skipGate: true })
+              }}
+            >
+              Yes, I have the go-ahead
+            </Button>
+            {previousWeekDay(program, gatedDay) && (
+              <Button
+                variant="ghost"
+                full
+                onClick={() => {
+                  const prev = previousWeekDay(program, gatedDay)!
+                  setGatedDay(null)
+                  startDay(prev, { repeat: true })
+                }}
+              >
+                Not yet. Repeat week {gatedDay.week - 1} today
+              </Button>
+            )}
+            <p className="text-xs text-slate-500">You will only be asked this once.</p>
+          </div>
+        )}
+      </Sheet>
     </div>
   )
 }

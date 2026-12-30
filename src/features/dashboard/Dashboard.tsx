@@ -9,6 +9,7 @@ import { Check, Droplets, Dumbbell, Minus, Plus, Sparkles } from 'lucide-react'
 import Card from '../../components/Card'
 import Button from '../../components/Button'
 import CoachSheet from './CoachSheet'
+import CheckInCard from '../workouts/CheckInCard'
 import RecentActivityCard from './RecentActivityCard'
 import SessionDetail from '../workouts/SessionDetail'
 import LogWaterSheet from '../nutrition/LogWaterSheet'
@@ -32,6 +33,7 @@ export default function Dashboard() {
   const d = useHomeData()
   const addWater = useNutritionStore((s) => s.addWater)
   const sessions = useWorkoutsStore((s) => s.sessions)
+  const activeProgramId = useWorkoutsStore((s) => s.activeProgramId)
   const [coachOpen, setCoachOpen] = useState(false)
   const [waterOpen, setWaterOpen] = useState(false)
   const [activityId, setActivityId] = useState<string | null>(null)
@@ -78,6 +80,8 @@ export default function Dashboard() {
   return (
     <div className="space-y-4 p-4 pb-24">
       <HomeHeader sub={headerSub} />
+
+      {activeProgramId && <CheckInCard programId={activeProgramId} compact />}
 
       {/* Coach — AI plan on demand, then the featured rule-based read + rows. */}
       <Card className="space-y-2">
