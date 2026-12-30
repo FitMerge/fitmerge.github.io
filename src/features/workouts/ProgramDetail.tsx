@@ -1,15 +1,20 @@
 import { useMemo, useState } from 'react'
-import { Bandage, Check, ChevronLeft, Lock, Pencil, PiggyBank, RefreshCw } from 'lucide-react'
+import { Check, ChevronLeft, Lock, Pencil, PiggyBank, RefreshCw } from 'lucide-react'
 import Card from '../../components/Card'
 import Button from '../../components/Button'
 import { useWorkoutsStore } from '../../store/workouts'
 import { todayISO } from '../../lib/date'
 import { lastWeightForExercise, lastWeightForSide } from './utils'
 import { rewardPot } from './rewardPot'
-import { gateBlocks, previousWeekDay } from './checkIn'
+import { gateBlocks, previousWeekDay, programSessions } from './checkIn'
 import CheckInCard from './CheckInCard'
 import { planUpdateFor } from './planUpdate'
-import { levels, weekStrip } from './game'
+import { levels, milestones, nextStreakGoal, symmetryHistory, weekStrip } from './game'
+import RehabToday from '../rehab/RehabToday'
+import PathMap from '../rehab/PathMap'
+import BadgeGrid from '../rehab/BadgeGrid'
+import { PainBars, SymmetryTrend } from '../rehab/Charts'
+import '../rehab/rehab.css'
 import ProgramExtras from './ProgramExtras'
 import { PROGRAM_TEMPLATES } from '../../data/programs'
 import Sheet from '../../components/Sheet'
@@ -76,7 +81,6 @@ export default function ProgramDetail({
     program && PROGRAM_TEMPLATES.some((t) => (program.templateId ? t.id === program.templateId : t.name === program.name)),
   )
   const levelStates = useMemo(() => (program ? levels(program) : []), [program])
-  const currentLevel = levelStates.find((l) => l.status === 'current')
   // A routine the program installed but never schedules is its short daily one.
   const dailyRoutine = program
     ? routines.find(
@@ -161,6 +165,11 @@ export default function ProgramDetail({
     onStartSession()
   }
 
+  const today = todayISO()
+  const scheduled = new Set(program.days.map((d) => d.routineId))
+  const doneToday = sessions.some((s) => s.finishedAt != null && s.date === today && s.routineId != null && scheduled.has(s.routineId))
+  const dailyDoneToday = sessions.some((s) => s.finishedAt != null && s.date === today && s.routineId === dailyRoutine?.id)
+
   const doneCount = program.completedDayIds.length
   const total = program.days.length
   const pct = total > 0 ? Math.round((doneCount / total) * 100) : 0
@@ -170,22 +179,7 @@ export default function ProgramDetail({
     <div className="p-4 pb-24 space-y-4">
       {dashboard ? (
         <>
-          <div>
-            <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-emerald-400">
-              <Bandage size={14} /> Rehab
-            </p>
-            <h1 className="text-xl font-bold text-slate-100">{program.name}</h1>
-            <p className="text-sm text-slate-400">
-              {currentLevel
-                ? `Level ${currentLevel.week}${currentLevel.title ? ` · ${currentLevel.title}` : ''} · `
-                : ''}
-              {doneCount}/{total} workouts done
-            </p>
-          </div>
-          <div className="h-1.5 rounded-full bg-slate-800 overflow-hidden">
-            <div className="h-full bg-emerald-500 transition-all" style={{ width: `${pct}%` }} />
-          </div>
-          <div className="grid grid-cols-4 gap-1 rounded-xl bg-slate-900 p-1" role="tablist">
+          <div className="grid grid-cols-4 gap-1 rounded-2xl bg-slate-900 p-1" role="tablist">
             {DASH_TABS.map((t) => (
               <button
                 key={t.id}
@@ -193,8 +187,8 @@ export default function ProgramDetail({
                 role="tab"
                 aria-selected={tab === t.id}
                 onClick={() => setTab(t.id)}
-                className={`rounded-lg py-2 text-xs font-semibold ${
-                  tab === t.id ? 'bg-emerald-500 text-slate-950' : 'text-slate-400 active:bg-slate-800'
+                className={`rounded-xl py-2.5 text-xs font-black ${
+                  tab === t.id ? 'bg-white text-slate-950' : 'text-slate-400 active:bg-slate-800'
                 }`}
               >
                 {t.label}
@@ -256,7 +250,23 @@ export default function ProgramDetail({
         </Card>
       )}
 
-      {pot && (
+      {dashboard && (
+        <RehabToday
+          program={program}
+          pot={pot}
+          levels={levelStates}
+          nextDay={nextDay}
+          nextRoutine={routines.find((r) => r.id === nextDay?.routineId)}
+          dailyRoutine={dailyRoutine}
+          doneToday={doneToday}
+          dailyDoneToday={dailyDoneToday}
+          onStart={() => nextDay && startDay(nextDay)}
+          onStartDaily={startDaily}
+          onOpenMap={() => setTab('map')}
+        />
+      )}
+
+      {!dashboard && pot && (
         <Card className="space-y-2 border-amber-500/30">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2">
@@ -304,7 +314,7 @@ export default function ProgramDetail({
 
       <CheckInCard programId={program.id} />
 
-      {nextDay && (
+      {!dashboard && nextDay && (
         <Card className="bg-gradient-to-br from-emerald-500/15 to-slate-900 border-emerald-500/30 space-y-3">
           <div>
             <p className="text-xs font-semibold uppercase tracking-wide text-emerald-400">Up next</p>
@@ -327,14 +337,14 @@ export default function ProgramDetail({
         </Card>
       )}
 
-      {!nextDay && (
+      {!dashboard && !nextDay && (
         <Card className="text-center space-y-1">
           <p className="text-sm font-semibold text-emerald-400">Program complete 🎉</p>
           <p className="text-xs text-slate-400">Nice work — every workout is done.</p>
         </Card>
       )}
 
-      {dailyRoutine && (
+      {!dashboard && dailyRoutine && (
         <Card className="flex items-center justify-between gap-3">
           <div className="min-w-0">
             <p className="truncate text-sm font-medium text-slate-100">{dailyRoutine.name}</p>
@@ -348,7 +358,21 @@ export default function ProgramDetail({
         </>
       )}
 
-      {show('map') &&
+      {dashboard && tab === 'map' && (
+        <PathMap
+          program={program}
+          routines={routines}
+          levels={levelStates}
+          nextDay={nextDay}
+          onStart={startDay}
+          onRepeatWeek={(week) => {
+            const ids = new Set(program.days.filter((d) => d.week === week).map((d) => d.id))
+            updateProgram(program.id, { completedDayIds: program.completedDayIds.filter((id) => !ids.has(id)) })
+          }}
+        />
+      )}
+
+      {!dashboard &&
         levelStates.map((level) => {
         const hidden = level.status === 'locked' && !shownLocked.includes(level.week)
         return (
@@ -426,7 +450,18 @@ export default function ProgramDetail({
         )
         })}
 
-      {show('progress') && <ProgramExtras program={program} pot={pot} section="progress" />}
+      {dashboard && tab === 'progress' && (
+        <>
+          <BadgeGrid badges={milestones(program, sessions, pot)} next={nextStreakGoal(program, sessions)} />
+          <SymmetryTrend points={symmetryHistory(program, sessions)} />
+          <PainBars
+            values={programSessions(program, sessions)
+              .filter((s) => s.painDuring != null)
+              .map((s) => ({ date: s.date, pain: s.painDuring! }))}
+          />
+        </>
+      )}
+      {show('progress') && <ProgramExtras program={program} pot={pot} section="progress" hideMilestones={dashboard} />}
       {show('plan') && <ProgramExtras program={program} pot={pot} section="plan" />}
 
       {show('plan') && canRestart && onRestarted && (

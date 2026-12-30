@@ -11,6 +11,7 @@ import SetRow from './SetRow'
 import RestTimerBar from './RestTimerBar'
 import { useWorkoutsStore } from '../../store/workouts'
 import { useSettingsStore } from '../../store/settings'
+import { demoFor } from '../../data/exerciseMedia'
 import { getExerciseById } from '../../data/exercises'
 import { epley1RM } from '../progress/utils'
 import {
@@ -407,6 +408,16 @@ export default function ActiveSession({ sessionId, onExit }: ActiveSessionProps)
                     onClick={() => setDetailId(entry.exerciseId)}
                     className="flex min-w-0 items-center gap-1.5 text-left"
                   >
+                    {demoFor(entry.exerciseId)?.kind === 'gif' && (
+                      <img
+                        src={demoFor(entry.exerciseId)!.url}
+                        alt=""
+                        loading="lazy"
+                        referrerPolicy="no-referrer"
+                        onError={(e) => (e.currentTarget.style.display = 'none')}
+                        className="mr-1 h-11 w-11 shrink-0 rounded-xl bg-white object-contain"
+                      />
+                    )}
                     <h3 className="truncate text-sm font-semibold text-slate-100">
                       {exercise?.name ?? 'Unknown exercise'}
                     </h3>

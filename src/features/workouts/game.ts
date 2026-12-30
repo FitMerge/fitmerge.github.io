@@ -166,6 +166,41 @@ export function symmetry(program: Program, sessions: WorkoutSession[]): Symmetry
   return [...rows.values()]
 }
 
+export type SymmetryPoint = { date: string; pct: number }
+
+/** Recovering side as a percent of the other, averaged over each session's
+ * two-sided exercises. Empty until a recovering side is chosen. */
+export function symmetryHistory(program: Program, sessions: WorkoutSession[]): SymmetryPoint[] {
+  if (!program.recoveringSide) return []
+  const out: SymmetryPoint[] = []
+  for (const s of programSessions(program, sessions)) {
+    const pcts: number[] = []
+    for (const e of s.entries) {
+      const best = (side: 'L' | 'R') => {
+        const sets = e.sets.filter((x) => x.done && x.side === side)
+        if (sets.length === 0) return null
+        return { weight: Math.max(...sets.map((x) => x.weight)), reps: Math.max(...sets.map((x) => x.reps)) }
+      }
+      const l = best('L')
+      const r = best('R')
+      if (!l || !r) continue
+      const byWeight = l.weight > 0 && r.weight > 0
+      const [left, right] = byWeight ? [l.weight, r.weight] : [l.reps, r.reps]
+      const [weak, strong] = program.recoveringSide === 'L' ? [left, right] : [right, left]
+      if (strong > 0) pcts.push((weak / strong) * 100)
+    }
+    if (pcts.length > 0) out.push({ date: s.date, pct: Math.round(pcts.reduce((a, b) => a + b, 0) / pcts.length) })
+  }
+  return out
+}
+
+/** The streak milestone being worked toward, for a "next up" bar. */
+export function nextStreakGoal(program: Program, sessions: WorkoutSession[]): { label: string; have: number; need: number } | undefined {
+  const run = longestRun(programSessions(program, sessions).map((s) => s.date))
+  const need = [3, 7, 14].find((n) => run < n)
+  return need ? { label: `${need} days in a row`, have: run, need } : undefined
+}
+
 // ── Recovery context ─────────────────────────────────────────────────────────
 
 export type RecoveryRow = {

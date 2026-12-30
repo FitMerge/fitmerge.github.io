@@ -18,11 +18,14 @@ export default function ProgramExtras({
   program,
   pot,
   section,
+  hideMilestones,
 }: {
   program: Program
   pot: RewardPot | null
   /** Show only one group; omit for everything. */
   section?: Section
+  /** The Rehab tab draws its own milestone wall. */
+  hideMilestones?: boolean
 }) {
   const show = (s: Section) => !section || section === s
   const sessions = useWorkoutsStore((s) => s.sessions)
@@ -55,7 +58,7 @@ export default function ProgramExtras({
 
   return (
     <>
-      {show('progress') && (
+      {show('progress') && !hideMilestones && (
       <Card className="space-y-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
