@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { EXERCISES } from './exercises'
+import { DEMO_EXERCISE_IDS, demoFor } from './exerciseMedia'
 import { MUSCLE_LABELS } from './muscles'
 import { PROGRAM_TEMPLATES, isOwnerUid, visibleProgramTemplates } from './programs'
 
@@ -16,6 +17,16 @@ describe('exercise library', () => {
         expect(MUSCLE_LABELS, `${e.id}: ${m}`).toHaveProperty(m)
       }
     }
+  })
+})
+
+describe('exercise demos', () => {
+  it('point only at exercises that exist, over https', () => {
+    for (const id of DEMO_EXERCISE_IDS) {
+      expect(exerciseIds.has(id), id).toBe(true)
+      expect(demoFor(id)!.url).toMatch(/^https:\/\/static\.exercisedb\.dev\/media\/\w+\.gif$/)
+    }
+    expect(demoFor('squat')).toBeUndefined()
   })
 })
 

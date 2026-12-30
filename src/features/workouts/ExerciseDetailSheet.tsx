@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Dumbbell, Target, TrendingUp } from 'lucide-react'
 import Sheet from '../../components/Sheet'
@@ -7,6 +7,7 @@ import { useWorkoutsStore } from '../../store/workouts'
 import { useSettingsStore } from '../../store/settings'
 import { getExerciseById } from '../../data/exercises'
 import { muscleLabel } from '../../data/muscles'
+import { DEMO_CREDIT, demoFor } from '../../data/exerciseMedia'
 import { epley1RM } from '../progress/utils'
 import { weightUnitLabel } from './utils'
 import type { WorkoutSession } from '../../types'
@@ -51,6 +52,12 @@ export default function ExerciseDetailSheet({ exerciseId, onClose, onViewProgres
     [sessions, exerciseId],
   )
 
+  // A demo that fails to load (offline, or the host dropped the file) just
+  // disappears; the steps and muscle map below still explain the move.
+  const demo = exerciseId ? demoFor(exerciseId) : undefined
+  const [demoFailed, setDemoFailed] = useState(false)
+  useEffect(() => setDemoFailed(false), [exerciseId])
+
   if (!exercise) return <Sheet open={false} onClose={onClose} />
 
   const primary = exercise.primaryMuscles ?? []
@@ -64,6 +71,30 @@ export default function ExerciseDetailSheet({ exerciseId, onClose, onViewProgres
           <Chip icon={<Target size={12} />} text={exercise.muscleGroup} />
           <Chip icon={<Dumbbell size={12} />} text={exercise.equipment} />
         </div>
+
+        {demo && !demoFailed && (
+          <figure className="space-y-1.5">
+            <div className="flex justify-center rounded-xl bg-white p-2">
+              <img
+                src={demo.url}
+                alt={`${exercise.name} demonstration`}
+                width={180}
+                height={180}
+                loading="lazy"
+                referrerPolicy="no-referrer"
+                onError={() => setDemoFailed(true)}
+                className="h-44 w-44 object-contain"
+              />
+            </div>
+            {demo.variant && <p className="text-xs text-amber-300">{demo.variant}</p>}
+            <figcaption className="text-[11px] text-slate-500">
+              Demo:{' '}
+              <a href={DEMO_CREDIT.url} target="_blank" rel="noreferrer" className="underline">
+                {DEMO_CREDIT.label}
+              </a>
+            </figcaption>
+          </figure>
+        )}
 
         <div className="rounded-xl bg-slate-800/40 py-3">
           <MuscleMap primary={primary} secondary={secondary} />
