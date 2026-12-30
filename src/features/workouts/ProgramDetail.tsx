@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Check, ChevronLeft, Pencil, PiggyBank } from 'lucide-react'
+import { Check, ChevronLeft, Pencil, PiggyBank, RefreshCw } from 'lucide-react'
 import Card from '../../components/Card'
 import Button from '../../components/Button'
 import { useWorkoutsStore } from '../../store/workouts'
@@ -8,6 +8,7 @@ import { lastWeightForExercise } from './utils'
 import { rewardPot } from './rewardPot'
 import { gateBlocks, previousWeekDay } from './checkIn'
 import CheckInCard from './CheckInCard'
+import { planUpdateFor } from './planUpdate'
 import Sheet from '../../components/Sheet'
 import type { ProgramDay, WorkoutSessionEntry } from '../../types'
 
@@ -25,6 +26,7 @@ export default function ProgramDetail({ programId, onStartSession, onEdit, onDon
   const startSession = useWorkoutsStore((s) => s.startSession)
   const setActiveProgram = useWorkoutsStore((s) => s.setActiveProgram)
   const updateProgram = useWorkoutsStore((s) => s.updateProgram)
+  const applyPlanUpdate = useWorkoutsStore((s) => s.applyPlanUpdate)
   const [gatedDay, setGatedDay] = useState<ProgramDay | null>(null)
 
   const program = programs.find((p) => p.id === programId)
@@ -39,6 +41,8 @@ export default function ProgramDetail({ programId, onStartSession, onEdit, onDon
   )
 
   const pot = useMemo(() => (program ? rewardPot(program, sessions, todayISO()) : null), [program, sessions])
+
+  const planUpdate = program ? planUpdateFor(program) : undefined
 
   if (!program) {
     return (
@@ -116,6 +120,23 @@ export default function ProgramDetail({ programId, onStartSession, onEdit, onDon
       <div className="h-1.5 rounded-full bg-slate-800 overflow-hidden">
         <div className="h-full bg-emerald-500 transition-all" style={{ width: `${pct}%` }} />
       </div>
+
+      {planUpdate && (
+        <Card className="space-y-2 border-emerald-500/40">
+          <div className="flex items-center gap-2">
+            <RefreshCw size={16} className="text-emerald-400" />
+            <p className="text-xs font-semibold uppercase tracking-wide text-emerald-400">Plan updated</p>
+          </div>
+          {planUpdate.versionNote && <p className="text-sm text-slate-200">{planUpdate.versionNote}</p>}
+          <p className="text-xs text-slate-400">
+            Your finished workouts, reward pot and check-ins stay. Edits you made to this program's routines in the
+            app are replaced.
+          </p>
+          <Button variant="primary" full onClick={() => applyPlanUpdate(program.id)}>
+            Use the updated plan
+          </Button>
+        </Card>
+      )}
 
       {pot && (
         <Card className="space-y-2 border-amber-500/30">

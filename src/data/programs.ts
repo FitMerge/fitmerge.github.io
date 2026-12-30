@@ -35,6 +35,12 @@ export type ProgramTemplate = {
   reward?: ProgramReward
   /** Copied onto the installed program — see Program.checkIn. */
   checkIn?: boolean
+  /** Bump on every change to a plan that is adjusted while people follow it. A
+   * running program then offers the update and keeps its progress — see
+   * planUpdate.ts. Leave unset for fixed plans. */
+  version?: number
+  /** One plain sentence on what the latest version changed. */
+  versionNote?: string
 }
 
 /** Week 2 adds load, so it waits for a go-ahead from whoever is treating the injury. */
@@ -253,6 +259,8 @@ export const PROGRAM_TEMPLATES: ProgramTemplate[] = [
     // Mon, Tue, Wed, Fri, Sat are workout days; Thu and Sun the daily routine is enough.
     reward: { perDay: 10, cap: 350, fullSessionWeekdays: [1, 2, 3, 5, 6] },
     checkIn: true,
+    version: 1,
+    versionNote: 'Band and dumbbell swaps for gear you do not have, a pain check-in, and a week 2 clearance check.',
     description:
       'A five-week return to strength after a shoulder or collarbone injury: control and isometrics first, then light loading, strength and power, ending with side-to-side tests (target: recovering side at 90% or more). Three shoulder days and two lower-body days a week, plus a 10-minute daily routine. Not medical advice: get cleared by your doctor or PT before week 2, keep pain at 3 out of 10 or less, never push through sharp pain, and repeat a week if soreness is worse the next morning.',
     routines: [

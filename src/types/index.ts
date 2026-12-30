@@ -93,6 +93,12 @@ export type Program = {
   checkIn?: boolean
   /** Gate texts already confirmed — see ProgramDay.gate. */
   gatesCleared?: string[]
+  /** The library template this was started from, and which version of it the
+   * program currently matches — see planUpdate.ts. */
+  templateId?: string
+  templateVersion?: number
+  /** Template routine key → the routine created for it. */
+  routineKeys?: Record<string, string>
 }
 
 /** A personal "show up and get paid" tally. Display only — no money moves. */

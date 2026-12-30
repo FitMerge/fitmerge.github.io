@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { uid } from '../lib/id'
+import { applyPlanUpdate, planUpdateFor } from '../features/workouts/planUpdate'
 import type { ProgramTemplate } from '../data/programs'
 import type { GarminRecord, Program, ProgramDay, Routine, WorkoutSession } from '../types'
 
@@ -58,6 +59,8 @@ type WorkoutsState = {
   /** Installs a ready-made program template: creates its routines and a program that
    * schedules them, in a single write. Returns the new program's id. */
   installProgramTemplate: (template: ProgramTemplate) => string
+  /** Move a running program to its template's latest version, keeping progress. */
+  applyPlanUpdate: (programId: string) => void
   updateProgram: (id: string, patch: Partial<Program>) => void
   removeProgram: (id: string) => void
   setActiveProgram: (id: string | undefined) => void
@@ -211,6 +214,9 @@ export const useWorkoutsStore = create<WorkoutsState>()(
           routineIds: newRoutines.map((r) => r.id),
           ...(template.reward ? { reward: template.reward } : {}),
           ...(template.checkIn ? { checkIn: true } : {}),
+          templateId: template.id,
+          ...(template.version != null ? { templateVersion: template.version } : {}),
+          routineKeys: Object.fromEntries(routineIdByKey),
         }
         set({
           routines: [...get().routines, ...newRoutines],
@@ -218,6 +224,16 @@ export const useWorkoutsStore = create<WorkoutsState>()(
           activeProgramId: programId,
         })
         return programId
+      },
+      applyPlanUpdate: (programId) => {
+        const program = get().programs.find((p) => p.id === programId)
+        const template = program && planUpdateFor(program)
+        if (!program || !template) return
+        const next = applyPlanUpdate(program, get().routines, template, uid)
+        set({
+          routines: next.routines,
+          programs: get().programs.map((p) => (p.id === programId ? next.program : p)),
+        })
       },
       updateProgram: (id, patch) => {
         set({ programs: get().programs.map((p) => (p.id === id ? { ...p, ...patch } : p)) })
