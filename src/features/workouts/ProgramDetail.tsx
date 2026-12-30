@@ -1,10 +1,11 @@
 import { useMemo } from 'react'
-import { Check, ChevronLeft, Pencil } from 'lucide-react'
+import { Check, ChevronLeft, Pencil, PiggyBank } from 'lucide-react'
 import Card from '../../components/Card'
 import Button from '../../components/Button'
 import { useWorkoutsStore } from '../../store/workouts'
 import { todayISO } from '../../lib/date'
 import { lastWeightForExercise } from './utils'
+import { rewardPot } from './rewardPot'
 import type { ProgramDay, WorkoutSessionEntry } from '../../types'
 
 type ProgramDetailProps = {
@@ -31,6 +32,8 @@ export default function ProgramDetail({ programId, onStartSession, onEdit, onDon
     () => orderedDays.find((d) => !program!.completedDayIds.includes(d.id)),
     [orderedDays, program],
   )
+
+  const pot = useMemo(() => (program ? rewardPot(program, sessions, todayISO()) : null), [program, sessions])
 
   if (!program) {
     return (
@@ -102,6 +105,33 @@ export default function ProgramDetail({ programId, onStartSession, onEdit, onDon
       <div className="h-1.5 rounded-full bg-slate-800 overflow-hidden">
         <div className="h-full bg-emerald-500 transition-all" style={{ width: `${pct}%` }} />
       </div>
+
+      {pot && (
+        <Card className="space-y-2 border-amber-500/30">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <PiggyBank size={18} className="text-amber-400" />
+              <p className="text-xs font-semibold uppercase tracking-wide text-amber-400">Reward pot</p>
+            </div>
+            {pot.streak > 0 && <span className="text-xs text-slate-400">{pot.streak}-day streak</span>}
+          </div>
+          <p className="text-2xl font-bold text-slate-100">
+            ${pot.earned} <span className="text-sm font-normal text-slate-500">of ${pot.cap}</span>
+          </p>
+          <div className="h-1.5 rounded-full bg-slate-800 overflow-hidden">
+            <div className="h-full bg-amber-400 transition-all" style={{ width: `${(pot.earned / pot.cap) * 100}%` }} />
+          </div>
+          <p className="text-xs text-slate-400">
+            {pot.earned >= pot.cap
+              ? 'Pot is full. Go spend it on something fun.'
+              : pot.todayDone
+                ? `Today's $${pot.perDay} is banked.`
+                : pot.todayNeedsFullSession
+                  ? `Today's $${pot.perDay} is waiting: finish today's full workout.`
+                  : `Today's $${pot.perDay} is waiting: rest day, so the daily routine earns it.`}
+          </p>
+        </Card>
+      )}
 
       {nextDay && (
         <Card className="bg-gradient-to-br from-emerald-500/15 to-slate-900 border-emerald-500/30 space-y-3">

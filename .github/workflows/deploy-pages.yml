@@ -30,6 +30,15 @@ jobs:
           node-version: 20
           cache: npm
       - run: npm ci
+      # Personal (owner-only) programs show only for the owner's account. Only a hash
+      # of the account id goes into the public bundle, never the id itself.
+      - name: Hash the owner account id
+        env:
+          OWNER_UID: ${{ secrets.FIREBASE_UID }}
+        run: |
+          if [ -n "$OWNER_UID" ]; then
+            echo "VITE_OWNER_UID_SHA256=$(printf '%s' "$OWNER_UID" | sha256sum | cut -d' ' -f1)" >> "$GITHUB_ENV"
+          fi
       - run: npm run build
       - name: Configure (and enable) Pages
         uses: actions/configure-pages@v5

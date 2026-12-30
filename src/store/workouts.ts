@@ -207,6 +207,8 @@ export const useWorkoutsStore = create<WorkoutsState>()(
           createdAt: Date.now(),
           days,
           completedDayIds: [],
+          routineIds: newRoutines.map((r) => r.id),
+          ...(template.reward ? { reward: template.reward } : {}),
         }
         set({
           routines: [...get().routines, ...newRoutines],

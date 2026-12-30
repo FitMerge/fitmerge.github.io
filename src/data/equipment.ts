@@ -4,7 +4,7 @@
 import { EXERCISES } from './exercises'
 
 // Preferred display order; anything in the data but not listed here is appended.
-const ORDER = ['Barbell', 'Dumbbell', 'Kettlebell', 'Machine', 'Cable', 'Cardio machine', 'Bodyweight', 'Other']
+const ORDER = ['Barbell', 'Dumbbell', 'Kettlebell', 'Machine', 'Cable', 'Band', 'Medicine ball', 'Landmine', 'Cardio machine', 'Bodyweight', 'Other']
 
 /** One-line examples so users can map their real gear to each category. */
 export const EQUIPMENT_HELP: Record<string, string> = {
@@ -13,6 +13,9 @@ export const EQUIPMENT_HELP: Record<string, string> = {
   Kettlebell: 'Any kettlebells',
   Machine: 'Plate/pin-loaded machines (leg press, lat pulldown…)',
   Cable: 'Cable stack / functional trainer',
+  Band: 'Resistance bands or tubing',
+  'Medicine ball': 'A light ball you can throw at a wall',
+  Landmine: 'Barbell anchored in a landmine or a corner',
   'Cardio machine': 'Bike, rower, treadmill, elliptical',
   Other: 'Jump rope & misc.',
 }

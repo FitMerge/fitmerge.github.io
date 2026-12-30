@@ -82,6 +82,20 @@ export type Program = {
   days: ProgramDay[]
   /** ids of ProgramDays already completed. */
   completedDayIds: string[]
+  /** Every routine the program installed, including ones outside the schedule (e.g. a
+   * short daily routine). Absent on programs created before this existed. */
+  routineIds?: string[]
+  /** Optional self-set incentive: an amount banked per day you show up, to a cap. */
+  reward?: ProgramReward
+}
+
+/** A personal "show up and get paid" tally. Display only — no money moves. */
+export type ProgramReward = {
+  perDay: number
+  cap: number
+  /** Weekdays (0=Sun…6=Sat) on which only a scheduled program workout earns the day;
+   * on other days any of the program's routines counts. Absent = any routine, any day. */
+  fullSessionWeekdays?: number[]
 }
 
 export type SetType = 'warmup' | 'normal' | 'drop'

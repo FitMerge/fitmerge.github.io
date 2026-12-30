@@ -1,11 +1,12 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import Card from '../../components/Card'
 import Sheet from '../../components/Sheet'
 import Button from '../../components/Button'
-import { PROGRAM_TEMPLATES, type ProgramTemplate } from '../../data/programs'
+import { isOwnerUid, visibleProgramTemplates, type ProgramTemplate } from '../../data/programs'
 import { getExerciseById } from '../../data/exercises'
 import { useWorkoutsStore } from '../../store/workouts'
+import { useAuth } from '../../auth/AuthProvider'
 
 type ProgramLibraryProps = {
   onBack: () => void
@@ -15,6 +16,18 @@ type ProgramLibraryProps = {
 export default function ProgramLibrary({ onBack, onStarted }: ProgramLibraryProps) {
   const [selected, setSelected] = useState<ProgramTemplate | null>(null)
   const installProgramTemplate = useWorkoutsStore((s) => s.installProgramTemplate)
+  const { user } = useAuth()
+  // Personal (owner-only) programs appear just for the app owner's account.
+  const [isOwner, setIsOwner] = useState<boolean>(import.meta.env.DEV)
+  useEffect(() => {
+    if (import.meta.env.DEV) return
+    let live = true
+    void isOwnerUid(user?.uid, import.meta.env.VITE_OWNER_UID_SHA256).then((v) => live && setIsOwner(v))
+    return () => {
+      live = false
+    }
+  }, [user?.uid])
+  const templates = visibleProgramTemplates(isOwner)
 
   function startProgram(template: ProgramTemplate) {
     installProgramTemplate(template)
@@ -39,7 +52,7 @@ export default function ProgramLibrary({ onBack, onStarted }: ProgramLibraryProp
       <p className="text-sm text-slate-400">Ready-made training plans. Tap one to preview and start in a tap.</p>
 
       <div className="space-y-2">
-        {PROGRAM_TEMPLATES.map((template) => (
+        {templates.map((template) => (
           <Card
             key={template.id}
             className="active:bg-slate-800/60"
