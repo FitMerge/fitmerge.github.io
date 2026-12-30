@@ -84,3 +84,19 @@ describe('owner-only programs', () => {
     expect(await isOwnerUid(null, 'abc')).toBe(false)
   })
 })
+
+describe('shoulder program equipment', () => {
+  it('uses only bands, dumbbells, bodyweight, a bike, and one step-friendly calf raise', () => {
+    const t = PROGRAM_TEMPLATES.find((p) => p.id === 'shoulder-return-5wk')!
+    const allowed = new Set(['Band', 'Dumbbell', 'Bodyweight', 'Cardio machine'])
+    const outside = new Set<string>()
+    for (const r of t.routines) {
+      for (const item of r.items) {
+        const e = EXERCISES.find((x) => x.id === item.exerciseId)!
+        if (!allowed.has(e.equipment)) outside.add(e.id)
+      }
+    }
+    // calf-raise is filed under Machine but its note says a step works.
+    expect([...outside]).toEqual(['calf-raise'])
+  })
+})
