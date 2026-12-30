@@ -165,7 +165,20 @@ export default function Workouts() {
   }
 
   if (view.kind === 'session') {
-    return <ActiveSession sessionId={activeSessionId ?? ''} onExit={() => setView({ kind: 'home' })} />
+    // A program workout returns to its program, where the reward pot, check-in
+    // and next day are; anything else returns to the Train home.
+    const current = sessions.find((s) => s.id === activeSessionId)
+    const fromProgram = programs.find(
+      (p) =>
+        p.days.some((d) => d.id === current?.programDayId) ||
+        (current?.routineId != null && (p.routineIds ?? []).includes(current.routineId)),
+    )
+    return (
+      <ActiveSession
+        sessionId={activeSessionId ?? ''}
+        onExit={() => setView(fromProgram ? { kind: 'program', programId: fromProgram.id } : { kind: 'home' })}
+      />
+    )
   }
 
   if (view.kind === 'history') {
@@ -192,10 +205,12 @@ export default function Workouts() {
   if (view.kind === 'program') {
     return (
       <ProgramDetail
+        key={view.programId}
         programId={view.programId}
         onStartSession={() => setView({ kind: 'session' })}
         onEdit={() => setView({ kind: 'programEdit', programId: view.programId })}
         onDone={() => setView({ kind: 'home' })}
+        onRestarted={(programId) => setView({ kind: 'program', programId })}
       />
     )
   }

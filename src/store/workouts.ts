@@ -2,13 +2,16 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { uid } from '../lib/id'
 import { applyPlanUpdate, planUpdateFor } from '../features/workouts/planUpdate'
-import type { ProgramTemplate } from '../data/programs'
+import { PROGRAM_TEMPLATES, type ProgramTemplate } from '../data/programs'
 import type { GarminRecord, Program, ProgramDay, Routine, WorkoutSession } from '../types'
 
 type WorkoutsState = {
   routines: Routine[]
   sessions: WorkoutSession[]
   programs: Program[]
+  /** Ids of deleted routines, sessions and programs, with when. Sync uses these so
+   * a device holding an old copy cannot bring a deleted thing back. */
+  removed: Record<string, number>
   /** Personal records as Garmin computes them. Written by the sync job, read-only here. */
   garminRecords: GarminRecord[]
   activeProgramId?: string
@@ -61,6 +64,9 @@ type WorkoutsState = {
   installProgramTemplate: (template: ProgramTemplate) => string
   /** Move a running program to its template's latest version, keeping progress. */
   applyPlanUpdate: (programId: string) => void
+  /** Wipe a template program — its routines and every session logged against
+   * it — and start the latest version from day one. Returns the new id. */
+  restartProgram: (programId: string) => string | undefined
   updateProgram: (id: string, patch: Partial<Program>) => void
   removeProgram: (id: string) => void
   setActiveProgram: (id: string | undefined) => void
@@ -74,6 +80,7 @@ export const useWorkoutsStore = create<WorkoutsState>()(
       routines: [],
       sessions: [],
       programs: [],
+      removed: {},
       garminRecords: [],
       activeProgramId: undefined,
       activeSessionId: undefined,
@@ -97,11 +104,11 @@ export const useWorkoutsStore = create<WorkoutsState>()(
       },
       updateRoutine: (id, patch) => {
         set({
-          routines: get().routines.map((r) => (r.id === id ? { ...r, ...patch } : r)),
+          routines: get().routines.map((r) => (r.id === id ? { ...r, ...patch, updatedAt: Date.now() } : r)),
         })
       },
       removeRoutine: (id) => {
-        set({ routines: get().routines.filter((r) => r.id !== id) })
+        set({ routines: get().routines.filter((r) => r.id !== id), removed: { ...get().removed, [id]: Date.now() } })
       },
       addSession: (session) => {
         set({ sessions: [...get().sessions, { ...session, id: uid() }] })
@@ -160,11 +167,11 @@ export const useWorkoutsStore = create<WorkoutsState>()(
       },
       updateSession: (id, patch) => {
         set({
-          sessions: get().sessions.map((s) => (s.id === id ? { ...s, ...patch } : s)),
+          sessions: get().sessions.map((s) => (s.id === id ? { ...s, ...patch, updatedAt: Date.now() } : s)),
         })
       },
       removeSession: (id) => {
-        set({ sessions: get().sessions.filter((s) => s.id !== id) })
+        set({ sessions: get().sessions.filter((s) => s.id !== id), removed: { ...get().removed, [id]: Date.now() } })
       },
       setActiveSessionId: (id) => {
         // A rest timer belongs to the workout that started it; finishing or
@@ -215,6 +222,7 @@ export const useWorkoutsStore = create<WorkoutsState>()(
           ...(template.reward ? { reward: template.reward } : {}),
           ...(template.checkIn ? { checkIn: true } : {}),
           templateId: template.id,
+          ...(template.levels ? { levels: template.levels } : {}),
           ...(template.version != null ? { templateVersion: template.version } : {}),
           routineKeys: Object.fromEntries(routineIdByKey),
         }
@@ -230,17 +238,53 @@ export const useWorkoutsStore = create<WorkoutsState>()(
         const template = program && planUpdateFor(program)
         if (!program || !template) return
         const next = applyPlanUpdate(program, get().routines, template, uid)
+        const now = Date.now()
+        const touched = new Set(next.program.routineIds ?? [])
         set({
-          routines: next.routines,
-          programs: get().programs.map((p) => (p.id === programId ? next.program : p)),
+          routines: next.routines.map((r) => (touched.has(r.id) ? { ...r, updatedAt: now } : r)),
+          programs: get().programs.map((p) => (p.id === programId ? { ...next.program, updatedAt: now } : p)),
         })
       },
+      restartProgram: (programId) => {
+        const program = get().programs.find((p) => p.id === programId)
+        const template =
+          program &&
+          PROGRAM_TEMPLATES.find((t) => (program.templateId ? t.id === program.templateId : t.name === program.name))
+        if (!program || !template) return undefined
+        // Only routines this program created, and none another program still uses:
+        // a day the person pointed at one of their own routines must survive.
+        const others = new Set(
+          get()
+            .programs.filter((p) => p.id !== programId)
+            .flatMap((p) => [...(p.routineIds ?? []), ...p.days.map((d) => d.routineId)]),
+        )
+        const created = program.routineIds ?? program.days.map((d) => d.routineId)
+        const routineIds = new Set(created.filter((id) => !others.has(id)))
+        const dayIds = new Set(program.days.map((d) => d.id))
+        const mine = (s: WorkoutSession) =>
+          s.startedAt >= program.createdAt &&
+          ((s.programDayId != null && dayIds.has(s.programDayId)) || (s.routineId != null && routineIds.has(s.routineId)))
+        const active = get().sessions.find((s) => s.id === get().activeSessionId)
+        const now = Date.now()
+        const removed = { ...get().removed, [programId]: now }
+        for (const id of routineIds) removed[id] = now
+        for (const s of get().sessions) if (mine(s)) removed[s.id] = now
+        set({
+          programs: get().programs.filter((p) => p.id !== programId),
+          routines: get().routines.filter((r) => !routineIds.has(r.id)),
+          sessions: get().sessions.filter((s) => !mine(s)),
+          removed,
+          ...(active && mine(active) ? { activeSessionId: undefined, restTimer: undefined } : {}),
+        })
+        return get().installProgramTemplate(template)
+      },
       updateProgram: (id, patch) => {
-        set({ programs: get().programs.map((p) => (p.id === id ? { ...p, ...patch } : p)) })
+        set({ programs: get().programs.map((p) => (p.id === id ? { ...p, ...patch, updatedAt: Date.now() } : p)) })
       },
       removeProgram: (id) => {
         set({
           programs: get().programs.filter((p) => p.id !== id),
+          removed: { ...get().removed, [id]: Date.now() },
           activeProgramId: get().activeProgramId === id ? undefined : get().activeProgramId,
         })
       },
@@ -251,7 +295,7 @@ export const useWorkoutsStore = create<WorkoutsState>()(
         set({
           programs: get().programs.map((p) =>
             p.days.some((d) => d.id === dayId) && !p.completedDayIds.includes(dayId)
-              ? { ...p, completedDayIds: [...p.completedDayIds, dayId] }
+              ? { ...p, completedDayIds: [...p.completedDayIds, dayId], updatedAt: Date.now() }
               : p,
           ),
         })

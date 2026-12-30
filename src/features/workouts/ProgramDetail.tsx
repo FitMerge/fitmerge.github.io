@@ -1,14 +1,17 @@
 import { useMemo, useState } from 'react'
-import { Check, ChevronLeft, Pencil, PiggyBank, RefreshCw } from 'lucide-react'
+import { Check, ChevronLeft, Lock, Pencil, PiggyBank, RefreshCw } from 'lucide-react'
 import Card from '../../components/Card'
 import Button from '../../components/Button'
 import { useWorkoutsStore } from '../../store/workouts'
 import { todayISO } from '../../lib/date'
-import { lastWeightForExercise } from './utils'
+import { lastWeightForExercise, lastWeightForSide } from './utils'
 import { rewardPot } from './rewardPot'
 import { gateBlocks, previousWeekDay } from './checkIn'
 import CheckInCard from './CheckInCard'
 import { planUpdateFor } from './planUpdate'
+import { levels, weekStrip } from './game'
+import ProgramExtras from './ProgramExtras'
+import { PROGRAM_TEMPLATES } from '../../data/programs'
 import Sheet from '../../components/Sheet'
 import type { ProgramDay, WorkoutSessionEntry } from '../../types'
 
@@ -17,17 +20,24 @@ type ProgramDetailProps = {
   onStartSession: () => void
   onEdit: () => void
   onDone: () => void
+  /** Called with the new program's id after "start over". */
+  onRestarted?: (programId: string) => void
 }
 
-export default function ProgramDetail({ programId, onStartSession, onEdit, onDone }: ProgramDetailProps) {
+export default function ProgramDetail({ programId, onStartSession, onEdit, onDone, onRestarted }: ProgramDetailProps) {
   const programs = useWorkoutsStore((s) => s.programs)
   const routines = useWorkoutsStore((s) => s.routines)
   const sessions = useWorkoutsStore((s) => s.sessions)
   const startSession = useWorkoutsStore((s) => s.startSession)
   const setActiveProgram = useWorkoutsStore((s) => s.setActiveProgram)
+  const activeSessionId = useWorkoutsStore((s) => s.activeSessionId)
   const updateProgram = useWorkoutsStore((s) => s.updateProgram)
   const applyPlanUpdate = useWorkoutsStore((s) => s.applyPlanUpdate)
+  const restartProgram = useWorkoutsStore((s) => s.restartProgram)
+  const [confirmRestart, setConfirmRestart] = useState(false)
   const [gatedDay, setGatedDay] = useState<ProgramDay | null>(null)
+  const [confirmRepeat, setConfirmRepeat] = useState<number | null>(null)
+  const [shownLocked, setShownLocked] = useState<number[]>([])
 
   const program = programs.find((p) => p.id === programId)
 
@@ -43,6 +53,10 @@ export default function ProgramDetail({ programId, onStartSession, onEdit, onDon
   const pot = useMemo(() => (program ? rewardPot(program, sessions, todayISO()) : null), [program, sessions])
 
   const planUpdate = program ? planUpdateFor(program) : undefined
+  const canRestart = Boolean(
+    program && PROGRAM_TEMPLATES.some((t) => (program.templateId ? t.id === program.templateId : t.name === program.name)),
+  )
+  const levelStates = useMemo(() => (program ? levels(program) : []), [program])
 
   if (!program) {
     return (
@@ -57,7 +71,15 @@ export default function ProgramDetail({ programId, onStartSession, onEdit, onDon
 
   // `countsAs` is the program day this session ticks off. Repeating last week
   // behind a gate passes none, so the gated day stays open.
+  const sided = (note?: string) => Boolean(program!.checkIn && note && /\b(per|each) (side|leg|arm)\b/i.test(note))
+
   function startDay(day: ProgramDay, opts: { skipGate?: boolean; repeat?: boolean } = {}) {
+    // A workout already in progress is resumed, never replaced: starting another
+    // would strand it unfinished with no way back in.
+    if (sessions.some((s) => s.id === activeSessionId && s.finishedAt == null)) {
+      onStartSession()
+      return
+    }
     if (!opts.skipGate && !opts.repeat && gateBlocks(program!, day)) {
       setGatedDay(day)
       return
@@ -66,11 +88,19 @@ export default function ProgramDetail({ programId, onStartSession, onEdit, onDon
     if (!routine) return
     const entries: WorkoutSessionEntry[] = routine.items.map((item) => ({
       exerciseId: item.exerciseId,
-      sets: Array.from({ length: item.targetSets }, () => ({
-        reps: item.targetReps,
-        weight: lastWeightForExercise(sessions, item.exerciseId),
-        done: false,
-      })),
+      // Programs that track recovery log single-side work as a left set and a
+      // right set, so the two sides can be compared.
+      sets: Array.from({ length: item.targetSets * (sided(item.note) ? 2 : 1) }, (_, i) => {
+        const side = sided(item.note) ? (i % 2 === 0 ? ('L' as const) : ('R' as const)) : undefined
+        return {
+          reps: item.targetReps,
+          weight: side
+            ? lastWeightForSide(sessions, item.exerciseId, side)
+            : lastWeightForExercise(sessions, item.exerciseId),
+          done: false,
+          ...(side ? { side } : {}),
+        }
+      }),
     }))
     setActiveProgram(program!.id)
     startSession({
@@ -88,7 +118,6 @@ export default function ProgramDetail({ programId, onStartSession, onEdit, onDon
   const total = program.days.length
   const pct = total > 0 ? Math.round((doneCount / total) * 100) : 0
 
-  const weeks = Array.from(new Set(orderedDays.map((d) => d.week))).sort((a, b) => a - b)
 
   return (
     <div className="p-4 pb-24 space-y-4">
@@ -153,6 +182,25 @@ export default function ProgramDetail({ programId, onStartSession, onEdit, onDon
           <div className="h-1.5 rounded-full bg-slate-800 overflow-hidden">
             <div className="h-full bg-amber-400 transition-all" style={{ width: `${(pot.earned / pot.cap) * 100}%` }} />
           </div>
+          <div className="flex justify-between">
+            {weekStrip(pot.shown, todayISO(), pot.start).map((d) => (
+              <div key={d.date} className="flex flex-col items-center gap-1">
+                <span
+                  className={`flex h-7 w-7 items-center justify-center rounded-full text-[11px] font-semibold ${
+                    d.state === 'done'
+                      ? 'bg-amber-400 text-slate-950'
+                      : d.state === 'today'
+                        ? 'border border-amber-400 text-amber-300'
+                        : d.state === 'missed'
+                          ? 'bg-slate-800 text-rose-300'
+                          : 'bg-slate-800 text-slate-500'
+                  }`}
+                >
+                  {d.state === 'done' ? '$' : d.letter}
+                </span>
+              </div>
+            ))}
+          </div>
           <p className="text-xs text-slate-400">
             {pot.earned >= pot.cap
               ? 'Pot is full. Go spend it on something fun.'
@@ -172,7 +220,17 @@ export default function ProgramDetail({ programId, onStartSession, onEdit, onDon
           <div>
             <p className="text-xs font-semibold uppercase tracking-wide text-emerald-400">Up next</p>
             <p className="text-lg font-bold text-slate-100">{nextDay.name}</p>
-            <p className="text-xs text-slate-400">Week {nextDay.week}</p>
+            <p className="text-xs text-slate-400">
+              {program.levels?.[nextDay.week - 1]
+                ? `Level ${nextDay.week} · ${program.levels[nextDay.week - 1].title}`
+                : `Week ${nextDay.week}`}
+            </p>
+            {program.levels?.[nextDay.week - 1] && (
+              <p className="mt-2 rounded-lg bg-slate-900/60 p-2 text-xs text-slate-200">
+                <span className="font-semibold text-emerald-400">Focus: </span>
+                {program.levels[nextDay.week - 1].focus}
+              </p>
+            )}
           </div>
           <Button variant="primary" full onClick={() => startDay(nextDay)}>
             Start workout
@@ -187,46 +245,106 @@ export default function ProgramDetail({ programId, onStartSession, onEdit, onDon
         </Card>
       )}
 
-      {weeks.map((week) => (
-        <div key={week} className="space-y-2">
-          <h2 className="text-sm font-semibold text-slate-200">Week {week}</h2>
-          <div className="space-y-2">
-            {orderedDays
-              .filter((d) => d.week === week)
-              .map((day) => {
-                const done = program.completedDayIds.includes(day.id)
-                const isNext = nextDay?.id === day.id
-                const routine = routines.find((r) => r.id === day.routineId)
-                return (
-                  <Card
-                    key={day.id}
-                    className={`flex items-center gap-3 ${isNext ? 'border-emerald-500/40' : ''}`}
-                  >
-                    <div
-                      className={`shrink-0 w-8 h-8 rounded-full flex items-center justify-center ${
-                        done ? 'bg-emerald-500 text-slate-950' : 'bg-slate-800 text-slate-400'
-                      }`}
-                    >
-                      {done ? <Check size={16} strokeWidth={3} /> : <span className="text-xs">{day.week}</span>}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium text-slate-100">{day.name}</p>
-                      <p className="truncate text-xs text-slate-500">
-                        {routine?.name ?? 'Missing routine'}
-                        {done ? ' · done' : ''}
-                      </p>
-                    </div>
-                    {!done && (
-                      <Button variant={isNext ? 'primary' : 'ghost'} onClick={() => startDay(day)}>
-                        Start
-                      </Button>
-                    )}
-                  </Card>
-                )
-              })}
+      {levelStates.map((level) => {
+        const hidden = level.status === 'locked' && !shownLocked.includes(level.week)
+        return (
+          <div key={level.week} className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <h2 className="flex items-center gap-1.5 text-sm font-semibold text-slate-200">
+                  {level.status === 'locked' && <Lock size={13} className="text-slate-500" />}
+                  {level.status === 'complete' && <Check size={14} className="text-emerald-400" strokeWidth={3} />}
+                  {level.title ? `Level ${level.week} · ${level.title}` : `Week ${level.week}`}
+                </h2>
+                <p className="text-xs text-slate-500">
+                  {level.done} of {level.days.length} done
+                  {level.status === 'locked' ? ` · unlocks after level ${level.week - 1}` : ''}
+                </p>
+              </div>
+              {level.done > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (confirmRepeat !== level.week) return setConfirmRepeat(level.week)
+                    const ids = new Set(level.days.map((d) => d.id))
+                    updateProgram(program.id, {
+                      completedDayIds: program.completedDayIds.filter((id) => !ids.has(id)),
+                    })
+                    setConfirmRepeat(null)
+                  }}
+                  className="shrink-0 rounded-lg bg-slate-800 px-2.5 py-1.5 text-xs text-slate-300 active:bg-slate-700"
+                >
+                  {confirmRepeat === level.week ? 'Tap again to repeat' : 'Repeat week'}
+                </button>
+              )}
+            </div>
+            {hidden ? (
+              <button
+                type="button"
+                onClick={() => setShownLocked([...shownLocked, level.week])}
+                className="w-full rounded-xl border border-dashed border-slate-700 py-3 text-xs text-slate-500 active:bg-slate-800/40"
+              >
+                Locked. Show the workouts anyway
+              </button>
+            ) : (
+              <div className="space-y-2">
+                {level.days.map((day) => {
+                  const done = program.completedDayIds.includes(day.id)
+                  const isNext = nextDay?.id === day.id
+                  const routine = routines.find((r) => r.id === day.routineId)
+                  return (
+                    <Card key={day.id} className={`flex items-center gap-3 ${isNext ? 'border-emerald-500/40' : ''}`}>
+                      <div
+                        className={`shrink-0 w-8 h-8 rounded-full flex items-center justify-center ${
+                          done ? 'bg-emerald-500 text-slate-950' : 'bg-slate-800 text-slate-400'
+                        }`}
+                      >
+                        {done ? <Check size={16} strokeWidth={3} /> : <span className="text-xs">{day.week}</span>}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-medium text-slate-100">{day.name}</p>
+                        <p className="truncate text-xs text-slate-500">
+                          {routine?.name ?? 'Missing routine'}
+                          {done ? ' · done' : ''}
+                        </p>
+                      </div>
+                      {!done && (
+                        <Button variant={isNext ? 'primary' : 'ghost'} onClick={() => startDay(day)}>
+                          Start
+                        </Button>
+                      )}
+                    </Card>
+                  )
+                })}
+              </div>
+            )}
           </div>
+        )
+      })}
+
+      <ProgramExtras program={program} pot={pot} />
+
+      {canRestart && onRestarted && (
+        <div className="space-y-1.5 pt-2">
+          <button
+            type="button"
+            onClick={() => {
+              if (!confirmRestart) return setConfirmRestart(true)
+              const id = restartProgram(program.id)
+              setConfirmRestart(false)
+              if (id) onRestarted(id)
+            }}
+            className={`w-full rounded-xl py-3 text-sm font-medium ${
+              confirmRestart ? 'bg-rose-500/20 text-rose-200' : 'bg-slate-800/60 text-slate-400'
+            }`}
+          >
+            {confirmRestart ? 'Tap again to erase and start over' : 'Start over from day one'}
+          </button>
+          <p className="text-center text-[11px] text-slate-500">
+            Erases this program's logged sessions, check-ins and reward pot, then starts the latest plan fresh.
+          </p>
         </div>
-      ))}
+      )}
 
       <Sheet open={gatedDay != null} onClose={() => setGatedDay(null)} title="Before you add load">
         {gatedDay && (

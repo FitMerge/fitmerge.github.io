@@ -224,7 +224,11 @@ export default function ActiveSession({ sessionId, onExit }: ActiveSessionProps)
               ...e,
               sets: e.sets.map((s, i) => {
                 if (i === setIdx) return { ...s, ...patch }
-                if (cascadeWeight !== undefined && i > setIdx && !s.done) return { ...s, weight: cascadeWeight }
+                // Left and right are loaded separately, so a weight only carries
+                // down to later sets on the same side.
+                if (cascadeWeight !== undefined && i > setIdx && !s.done && s.side === e.sets[setIdx]?.side) {
+                  return { ...s, weight: cascadeWeight }
+                }
                 return s
               }),
             }
@@ -237,13 +241,17 @@ export default function ActiveSession({ sessionId, onExit }: ActiveSessionProps)
     const entry = session!.entries.find((e) => e.exerciseId === exerciseId)
     const last = entry?.sets[entry.sets.length - 1]
     const routineItem = routine?.items.find((it) => it.exerciseId === exerciseId)
-    const newSet: SetLog = {
-      reps: last?.reps ?? routineItem?.targetReps ?? 10,
-      weight: last?.weight ?? lastWeightForExercise(sessions, exerciseId),
+    const make = (from: SetLog | undefined, side?: 'L' | 'R'): SetLog => ({
+      reps: from?.reps ?? routineItem?.targetReps ?? 10,
+      weight: from?.weight ?? lastWeightForExercise(sessions, exerciseId),
       done: false,
-    }
+      ...(side ? { side } : {}),
+    })
+    // Sided work adds a left and a right set together, each copying its own side.
+    const lastOf = (side: 'L' | 'R') => [...(entry?.sets ?? [])].reverse().find((s) => s.side === side)
+    const added = last?.side ? [make(lastOf('L'), 'L'), make(lastOf('R'), 'R')] : [make(last)]
     patchEntries(
-      session!.entries.map((e) => (e.exerciseId === exerciseId ? { ...e, sets: [...e.sets, newSet] } : e)),
+      session!.entries.map((e) => (e.exerciseId === exerciseId ? { ...e, sets: [...e.sets, ...added] } : e)),
     )
   }
 
@@ -460,7 +468,13 @@ export default function ActiveSession({ sessionId, onExit }: ActiveSessionProps)
                       index={idx}
                       set={set}
                       units={units}
-                      previous={prevSets?.[idx]}
+                      previous={
+                        set.side
+                          ? prevSets?.filter((p) => p.side === set.side)[
+                              entry.sets.slice(0, idx).filter((s) => s.side === set.side).length
+                            ]
+                          : prevSets?.[idx]
+                      }
                       isPR={prIdx === idx}
                       onChange={(patch) => patchSet(entry.exerciseId, idx, patch)}
                       onCheckedOn={() => handleCheckedOn(entry.exerciseId, idx)}

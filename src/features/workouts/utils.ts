@@ -23,6 +23,21 @@ export function formatElapsed(ms: number): string {
   return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`
 }
 
+/** Most recent done weight on one side, so left and right each start from their
+ * own last load. Falls back to the any-side weight when that side has no history. */
+export function lastWeightForSide(sessions: WorkoutSession[], exerciseId: string, side: 'L' | 'R'): number {
+  const finished = sessions
+    .filter((s) => s.finishedAt !== undefined)
+    .sort((a, b) => (b.finishedAt ?? 0) - (a.finishedAt ?? 0))
+  for (const session of finished) {
+    const done = session.entries
+      .find((e) => e.exerciseId === exerciseId)
+      ?.sets.filter((set) => set.done && set.side === side)
+    if (done && done.length > 0) return done[done.length - 1].weight
+  }
+  return lastWeightForExercise(sessions, exerciseId)
+}
+
 /** Finds the most recently used weight for an exercise across finished sessions. */
 export function lastWeightForExercise(sessions: WorkoutSession[], exerciseId: string): number {
   const finished = sessions

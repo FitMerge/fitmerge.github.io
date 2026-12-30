@@ -50,14 +50,30 @@ export function applyPlanUpdate(
     routineKeys[tr.key] = id
   }
 
-  // Days keep their ids by position, so ticks and logged sessions stay attached.
-  const days: ProgramDay[] = template.schedule.map((d, i) => ({
-    id: program.days[i]?.id ?? newId(),
-    week: d.week,
-    name: d.name,
-    routineId: routineKeys[d.routineKey] ?? '',
-    ...(d.gate ? { gate: d.gate } : {}),
-  }))
+  // Days keep their ids, so ticks and logged sessions stay attached. A day is
+  // matched to the same week and name first (the nth "Shoulder A" of week 2
+  // stays the nth), so a day added or removed in the app does not shift every
+  // later tick onto a different workout; position is only the fallback.
+  const taken = new Set<string>()
+  const seen = new Map<string, number>()
+  const days: ProgramDay[] = template.schedule.map((d, i) => {
+    const slot = `${d.week}|${d.name}`
+    const nth = seen.get(slot) ?? 0
+    seen.set(slot, nth + 1)
+    const sameName = program.days.filter((x) => x.week === d.week && x.name === d.name)[nth]
+    const byPosition = program.days[i]
+    const match =
+      sameName && !taken.has(sameName.id) ? sameName : byPosition && !taken.has(byPosition.id) ? byPosition : undefined
+    const id = match?.id ?? newId()
+    taken.add(id)
+    return {
+      id,
+      week: d.week,
+      name: d.name,
+      routineId: routineKeys[d.routineKey] ?? '',
+      ...(d.gate ? { gate: d.gate } : {}),
+    }
+  })
   const dayIds = new Set(days.map((d) => d.id))
 
   const next: Program = {
@@ -71,6 +87,7 @@ export function applyPlanUpdate(
   }
   if (template.reward) next.reward = template.reward
   if (template.checkIn) next.checkIn = true
+  if (template.levels) next.levels = template.levels
 
   return { program: next, routines: [...routines.map((r) => changed.get(r.id) ?? r), ...added] }
 }

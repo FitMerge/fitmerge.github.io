@@ -1,3 +1,4 @@
+import { addDays } from '../../lib/date'
 import type { Program, ProgramDay, WorkoutSession } from '../../types'
 
 // Pain and next-morning soreness check-ins for programs that ask for them
@@ -27,7 +28,8 @@ export function programSessions(program: Program, sessions: WorkoutSession[]): W
 export type PendingCheckIns = {
   /** Latest program session with no pain score yet. */
   pain?: WorkoutSession
-  /** Latest program session from before today with no next-morning score yet. */
+  /** Yesterday's last program session, if it has no next-morning score yet. Older
+   * sessions are not asked about: "this morning" would no longer be true. */
   soreness?: WorkoutSession
 }
 
@@ -35,7 +37,7 @@ export function pendingCheckIns(program: Program, sessions: WorkoutSession[], to
   if (!program.checkIn) return {}
   const mine = programSessions(program, sessions)
   const latest = mine[mine.length - 1]
-  const beforeToday = mine.filter((s) => s.date < today)
+  const beforeToday = mine.filter((s) => s.date === addDays(today, -1))
   const lastBefore = beforeToday[beforeToday.length - 1]
   return {
     pain: latest && latest.painDuring == null ? latest : undefined,

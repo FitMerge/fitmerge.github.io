@@ -1,4 +1,4 @@
-import type { ProgramReward, RoutineItem } from '../types'
+import type { ProgramLevel, ProgramReward, RoutineItem } from '../types'
 
 /** A routine within a program template. `key` links schedule days to this routine
  * (mapped to a freshly-created Routine id on install). */
@@ -39,6 +39,8 @@ export type ProgramTemplate = {
    * running program then offers the update and keeps its progress — see
    * planUpdate.ts. Leave unset for fixed plans. */
   version?: number
+  /** Copied onto the installed program — see Program.levels. */
+  levels?: ProgramLevel[]
   /** One plain sentence on what the latest version changed. */
   versionNote?: string
 }
@@ -259,10 +261,17 @@ export const PROGRAM_TEMPLATES: ProgramTemplate[] = [
     // Mon, Tue, Wed, Fri, Sat are workout days; Thu and Sun the daily routine is enough.
     reward: { perDay: 10, cap: 350, fullSessionWeekdays: [1, 2, 3, 5, 6] },
     checkIn: true,
-    version: 1,
-    versionNote: 'Band and dumbbell swaps for gear you do not have, a pain check-in, and a week 2 clearance check.',
+    version: 3,
+    versionNote: 'Adds levels with a focus for each week, left and right logging on single-side moves, and a clearance check on every loaded shoulder day.',
+    levels: [
+      { title: 'Control', focus: 'Slow, clean reps. No load yet. Pain stays at 3 or under.' },
+      { title: 'Light loading', focus: 'Add light weight only after your go-ahead. Stop two reps short of struggle.' },
+      { title: 'Build strength', focus: 'Add load in small steps. Recovering side leads; the other side matches it.' },
+      { title: 'Strength and power', focus: 'Heavier sets, plus fast band work. Speed out, slow back.' },
+      { title: 'Test', focus: 'Week 4 plus 5%, then testing day. Target: recovering side at 90% of the other.' },
+    ],
     description:
-      'A five-week return to strength after a shoulder or collarbone injury: control and isometrics first, then light loading, strength and power, ending with side-to-side tests (target: recovering side at 90% or more). Three shoulder days and two lower-body days a week, plus a 10-minute daily routine. Not medical advice: get cleared by your doctor or PT before week 2, keep pain at 3 out of 10 or less, never push through sharp pain, and repeat a week if soreness is worse the next morning.',
+      'A five-week return to strength for the upper body: control and isometrics first, then light loading, strength and power, ending with side-to-side tests (target: recovering side at 90% or more). Three shoulder days and two lower-body days a week, plus a 10-minute daily routine. Not medical advice: get cleared by your doctor or PT before week 2, keep pain at 3 out of 10 or less, never push through sharp pain, and repeat a week if soreness is worse the next morning.',
     routines: [
       {
         key: 'daily',
@@ -291,10 +300,10 @@ export const PROGRAM_TEMPLATES: ProgramTemplate[] = [
             note: 'Hold 10 seconds in each of the 5 directions at about 50% effort. Pain-free only.',
           },
           { exerciseId: 'band-external-rotation', targetSets: 3, targetReps: 15, restSec: 60,
-            note: 'Light band.',
+            note: 'Per side. Light band.',
           },
           { exerciseId: 'band-internal-rotation', targetSets: 3, targetReps: 15, restSec: 60,
-            note: 'Light band.',
+            note: 'Per side. Light band.',
           },
           { exerciseId: 'prone-ytw', targetSets: 2, targetReps: 10, restSec: 60,
             note: '10 each of Y, T and W. No weight.',
@@ -429,7 +438,7 @@ export const PROGRAM_TEMPLATES: ProgramTemplate[] = [
           { exerciseId: 'half-kneeling-db-press', targetSets: 3, targetReps: 8, restSec: 120,
             note: 'Work up to your heaviest clean set of 8 on each side. Target: recovering side at 90% or more of the other.',
           },
-          { exerciseId: 'band-external-rotation', targetSets: 2, targetReps: 30, restSec: 90,
+          { exerciseId: 'band-external-rotation', targetSets: 1, targetReps: 30, restSec: 90,
             note: 'One set per side: as many reps as you can in 30 seconds with the same band. Log the reps. Target: 90% or more.',
           },
           { exerciseId: 'push-up', targetSets: 1, targetReps: 20, restSec: 120,
@@ -516,20 +525,20 @@ export const PROGRAM_TEMPLATES: ProgramTemplate[] = [
       { week: 2, name: 'Shoulder B', routineKey: 'w2-shoulder', gate: CLEARANCE_GATE },
       { week: 2, name: 'Shoulder A', routineKey: 'w2-shoulder', gate: CLEARANCE_GATE },
       { week: 2, name: 'Lower + long cardio', routineKey: 'lower' },
-      { week: 3, name: 'Shoulder A', routineKey: 'w3-shoulder' },
+      { week: 3, name: 'Shoulder A', routineKey: 'w3-shoulder', gate: CLEARANCE_GATE },
       { week: 3, name: 'Lower + cardio', routineKey: 'lower' },
-      { week: 3, name: 'Shoulder B', routineKey: 'w3-shoulder' },
-      { week: 3, name: 'Shoulder A', routineKey: 'w3-shoulder' },
+      { week: 3, name: 'Shoulder B', routineKey: 'w3-shoulder', gate: CLEARANCE_GATE },
+      { week: 3, name: 'Shoulder A', routineKey: 'w3-shoulder', gate: CLEARANCE_GATE },
       { week: 3, name: 'Lower + long cardio', routineKey: 'lower' },
-      { week: 4, name: 'Shoulder A', routineKey: 'w4-shoulder' },
+      { week: 4, name: 'Shoulder A', routineKey: 'w4-shoulder', gate: CLEARANCE_GATE },
       { week: 4, name: 'Lower + cardio', routineKey: 'lower-power' },
-      { week: 4, name: 'Shoulder B', routineKey: 'w4-shoulder' },
-      { week: 4, name: 'Shoulder A', routineKey: 'w4-shoulder' },
+      { week: 4, name: 'Shoulder B', routineKey: 'w4-shoulder', gate: CLEARANCE_GATE },
+      { week: 4, name: 'Shoulder A', routineKey: 'w4-shoulder', gate: CLEARANCE_GATE },
       { week: 4, name: 'Lower + long cardio', routineKey: 'lower-power' },
-      { week: 5, name: 'Shoulder A (week 4 + 5%)', routineKey: 'w4-shoulder' },
+      { week: 5, name: 'Shoulder A (week 4 + 5%)', routineKey: 'w4-shoulder', gate: CLEARANCE_GATE },
       { week: 5, name: 'Lower + cardio', routineKey: 'lower-power' },
-      { week: 5, name: 'Shoulder B (week 4 + 5%)', routineKey: 'w4-shoulder' },
-      { week: 5, name: 'Testing day', routineKey: 'w5-test' },
+      { week: 5, name: 'Shoulder B (week 4 + 5%)', routineKey: 'w4-shoulder', gate: CLEARANCE_GATE },
+      { week: 5, name: 'Testing day', routineKey: 'w5-test', gate: CLEARANCE_GATE },
       { week: 5, name: 'Lower + long cardio', routineKey: 'lower-power' },
     ],
   },

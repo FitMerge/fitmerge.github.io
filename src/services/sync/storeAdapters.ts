@@ -226,6 +226,50 @@ const nutrition: StoreAdapter = {
 // activeSessionId is intentionally NOT synced: an in-progress session is local
 // to the device you're training on.
 
+function asStamps(v: unknown): Record<string, number> {
+  const out: Record<string, number> = {}
+  if (v && typeof v === 'object') {
+    for (const [k, t] of Object.entries(v as Record<string, unknown>)) if (typeof t === 'number') out[k] = t
+  }
+  return out
+}
+
+type Stamped = { id: string; updatedAt?: number }
+
+/**
+ * Workouts merge. Two rules on top of a plain union by id:
+ *  - the same item on both sides: the copy changed most recently wins (items
+ *    from before `updatedAt` existed tie, and the local copy is kept as before);
+ *  - a deleted item stays deleted: `removed` records when an id was deleted, and
+ *    a copy not changed since then is dropped rather than brought back by a
+ *    device that still holds it.
+ */
+export function mergeWorkouts(local: StoreData, cloud: StoreData): StoreData {
+  const removed = asStamps(cloud.removed)
+  for (const [id, at] of Object.entries(asStamps(local.removed))) removed[id] = Math.max(removed[id] ?? 0, at)
+  const merge = <T extends Stamped>(l: T[], c: T[]): T[] => {
+    const byId = new Map<string, T>()
+    for (const item of c) byId.set(item.id, item)
+    for (const item of l) {
+      const other = byId.get(item.id)
+      if (!other || (item.updatedAt ?? 0) >= (other.updatedAt ?? 0)) byId.set(item.id, item)
+    }
+    return [...byId.values()].filter((item) => !(item.id in removed) || (item.updatedAt ?? 0) > removed[item.id])
+  }
+  return {
+    routines: merge(asArray<Routine>(local.routines), asArray<Routine>(cloud.routines)),
+    sessions: merge(asArray<WorkoutSession>(local.sessions), asArray<WorkoutSession>(cloud.sessions)),
+    programs: merge(asArray<Program>(local.programs), asArray<Program>(cloud.programs)),
+    removed,
+    // Records are Garmin's to compute, not ours to reconcile: take whichever
+    // side actually has them rather than unioning two versions of the same PR.
+    garminRecords: pickNonEmpty(
+      asArray<GarminRecord>(cloud.garminRecords),
+      asArray<GarminRecord>(local.garminRecords),
+    ),
+  }
+}
+
 const workouts: StoreAdapter = {
   name: 'workouts',
   read() {
@@ -237,6 +281,7 @@ const workouts: StoreAdapter = {
       routines: s.routines,
       sessions: s.sessions,
       programs: s.programs,
+      removed: s.removed,
       garminRecords: s.garminRecords,
     }
   },
@@ -245,6 +290,7 @@ const workouts: StoreAdapter = {
       routines: asArray<Routine>(data.routines),
       sessions: asArray<WorkoutSession>(data.sessions),
       programs: asArray<Program>(data.programs),
+      removed: asStamps(data.removed),
       garminRecords: asArray<GarminRecord>(data.garminRecords),
     })
   },
@@ -252,18 +298,7 @@ const workouts: StoreAdapter = {
     return useWorkoutsStore.subscribe(cb)
   },
   merge(local, cloud) {
-    if (!cloud) return local
-    return {
-      routines: unionBy(asArray<Routine>(local.routines), asArray<Routine>(cloud.routines), (r) => r.id),
-      sessions: unionBy(asArray<WorkoutSession>(local.sessions), asArray<WorkoutSession>(cloud.sessions), (s) => s.id),
-      programs: unionBy(asArray<Program>(local.programs), asArray<Program>(cloud.programs), (p) => p.id),
-      // Records are Garmin's to compute, not ours to reconcile: take whichever
-      // side actually has them rather than unioning two versions of the same PR.
-      garminRecords: pickNonEmpty(
-        asArray<GarminRecord>(cloud.garminRecords),
-        asArray<GarminRecord>(local.garminRecords),
-      ),
-    }
+    return cloud ? mergeWorkouts(local, cloud) : local
   },
 }
 

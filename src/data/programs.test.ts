@@ -105,10 +105,13 @@ describe('shoulder program equipment', () => {
 })
 
 describe('shoulder program safeguards', () => {
-  it('asks for check-ins and gates every week 2 shoulder day, and nothing else', () => {
+  it('asks for check-ins and gates every shoulder day from week 2 on, never week 1 or lower days', () => {
     const t = PROGRAM_TEMPLATES.find((p) => p.id === 'shoulder-return-5wk')!
     expect(t.checkIn).toBe(true)
-    const gated = t.schedule.filter((d) => d.gate)
-    expect(gated.map((d) => `${d.week}:${d.routineKey}`)).toEqual(['2:w2-shoulder', '2:w2-shoulder', '2:w2-shoulder'])
+    for (const d of t.schedule) {
+      const loaded = d.week >= 2 && /shoulder|test/.test(d.routineKey)
+      expect(Boolean(d.gate), `${d.week} ${d.name}`).toBe(loaded)
+    }
+    expect(new Set(t.schedule.map((d) => d.gate).filter(Boolean)).size).toBe(1)
   })
 })

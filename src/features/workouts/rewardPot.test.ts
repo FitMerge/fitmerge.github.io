@@ -66,12 +66,14 @@ describe('rewardPot', () => {
     expect(rewardPot(program, all, '2027-02-05')!.earned).toBe(350)
   })
 
-  it('keeps yesterday\'s streak alive until today is over, and breaks it on a missed day', () => {
+  it('keeps yesterday\'s streak alive until today is over, and forgives one missed day a week', () => {
     const sessions = [s('2027-01-01', 'r-daily'), s('2027-01-02', 'r-daily'), s('2027-01-04', 'r-daily')]
     expect(rewardPot(program, sessions.slice(0, 2), '2027-01-03')!.streak).toBe(2)
     const pot = rewardPot(program, sessions, '2027-01-04')!
-    expect(pot.streak).toBe(1)
+    expect(pot.streak).toBe(3)
     expect(pot.earned).toBe(30)
+    // A second miss inside the same week ends the run there: only Jan 4 and 6 count.
+    expect(rewardPot(program, [...sessions, s('2027-01-06', 'r-daily')], '2027-01-06')!.streak).toBe(2)
   })
 
   it('falls back to the scheduled routines for programs installed before routineIds existed', () => {

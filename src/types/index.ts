@@ -64,6 +64,8 @@ export type Routine = {
   notes?: string
   items: RoutineItem[]
   scheduleDays?: number[]
+  /** When this was last changed, so sync can keep the newer copy. */
+  updatedAt?: number
 }
 
 /** One scheduled session within a multi-week Program (reuses an existing Routine). */
@@ -99,7 +101,15 @@ export type Program = {
   templateVersion?: number
   /** Template routine key → the routine created for it. */
   routineKeys?: Record<string, string>
+  /** A name and a one-line focus for each week, index 0 = week 1. */
+  levels?: ProgramLevel[]
+  /** Chosen in the app, never shipped in a template: which side is coming back. */
+  recoveringSide?: 'L' | 'R'
+  /** When this was last changed, so sync can keep the newer copy. */
+  updatedAt?: number
 }
+
+export type ProgramLevel = { title: string; focus: string }
 
 /** A personal "show up and get paid" tally. Display only — no money moves. */
 export type ProgramReward = {
@@ -119,6 +129,8 @@ export type SetLog = {
   /** Set classification; absent means a normal working set. Warmup/drop sets are
    * excluded from working-volume and personal-record calculations. */
   type?: SetType
+  /** Which side this set was done on, for single-arm or single-leg work. */
+  side?: 'L' | 'R'
 }
 
 export type WorkoutSessionEntry = {
@@ -142,6 +154,8 @@ export type WorkoutSession = {
   painDuring?: number
   /** Soreness the morning after, 0 to 10. */
   sorenessNextDay?: number
+  /** When this was last changed, so sync can keep the newer copy. */
+  updatedAt?: number
   /** True for sessions created via Health Data Connect import (Apple Health, Garmin, FitMerge JSON). */
   imported?: boolean
   /** Minutes — used for imported sessions where entries (and thus timers) are empty. */

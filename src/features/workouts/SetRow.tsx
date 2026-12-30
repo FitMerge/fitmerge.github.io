@@ -98,7 +98,7 @@ export default function SetRow({ index, set, units, previous, isPR, onChange, on
         aria-label={`Set ${index + 1} type`}
         className={`h-8 rounded-lg text-xs font-bold ${ts.cls}`}
       >
-        {ts.label || index + 1}
+        {ts.label || (set.side ? `${Math.ceil((index + 1) / 2)}${set.side}` : index + 1)}
       </button>
 
       <button

@@ -8,6 +8,7 @@ import { useSettingsStore } from '../../store/settings'
 import { getExerciseById } from '../../data/exercises'
 import { muscleLabel } from '../../data/muscles'
 import { demoFor } from '../../data/exerciseMedia'
+import IsometricsDiagram from './IsometricsDiagram'
 import { epley1RM } from '../progress/utils'
 import { weightUnitLabel } from './utils'
 import type { WorkoutSession } from '../../types'
@@ -71,6 +72,8 @@ export default function ExerciseDetailSheet({ exerciseId, onClose, onViewProgres
           <Chip icon={<Target size={12} />} text={exercise.muscleGroup} />
           <Chip icon={<Dumbbell size={12} />} text={exercise.equipment} />
         </div>
+
+        {exercise.id === 'shoulder-isometrics' && <IsometricsDiagram />}
 
         {demo && !demoFailed && (
           <figure className="space-y-1.5">
