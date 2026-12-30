@@ -57,6 +57,13 @@ export function progressionAdvice(program: Program, sessions: WorkoutSession[]):
   if (lastPain != null && lastPain > PAIN_HOLD_ABOVE) {
     return { hold: true, reason: `Pain was ${lastPain}/10 last session. Repeat this load instead of adding more.` }
   }
+  const lastKind = pains[pains.length - 1]?.painKind
+  if (lastKind === 'sharp' || lastKind === 'site') {
+    return {
+      hold: true,
+      reason: `Last session's pain was ${lastKind === 'sharp' ? 'sharp' : 'at the injury itself'}. Hold the load, whatever the number.`,
+    }
+  }
   if (sores.length >= 2) {
     const [prev, last] = [sores[sores.length - 2].sorenessNextDay!, sores[sores.length - 1].sorenessNextDay!]
     if (last > prev && last >= 2) {

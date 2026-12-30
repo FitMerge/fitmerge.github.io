@@ -37,9 +37,12 @@ import type { Exercise, SetLog, WorkoutSessionEntry } from '../../types'
 type ActiveSessionProps = {
   sessionId: string
   onExit: () => void
+  /** Rehab sessions: one exercise on screen at a time, with a big demo, one
+   * button to tick the next set, and an always-there "It hurts". */
+  focus?: boolean
 }
 
-export default function ActiveSession({ sessionId, onExit }: ActiveSessionProps) {
+export default function ActiveSession({ sessionId, onExit, focus }: ActiveSessionProps) {
   const sessions = useWorkoutsStore((s) => s.sessions)
   const routines = useWorkoutsStore((s) => s.routines)
   const updateSession = useWorkoutsStore((s) => s.updateSession)
@@ -63,6 +66,10 @@ export default function ActiveSession({ sessionId, onExit }: ActiveSessionProps)
   const [now, setNow] = useState(() => Date.now())
   const [pickerOpen, setPickerOpen] = useState(false)
   const [finishOpen, setFinishOpen] = useState(false)
+  const [oneAtATime, setOneAtATime] = useState(!!focus)
+  // -1 follows the first exercise that still has sets left.
+  const [focusPick, setFocusPick] = useState(-1)
+  const [hurtOpen, setHurtOpen] = useState(false)
   const [detailId, setDetailId] = useState<string | null>(null)
   // When set, the comparable-swap sheet is open for this exercise.
   const [swapId, setSwapId] = useState<string | null>(null)
@@ -365,6 +372,29 @@ export default function ActiveSession({ sessionId, onExit }: ActiveSessionProps)
   const totalSets = session.entries.reduce((n, e) => n + e.sets.length, 0)
   const progressPct = totalSets > 0 ? Math.round((setsDone / totalSets) * 100) : 0
 
+  const entryCount = session.entries.length
+  const firstOpen = session.entries.findIndex((e) => e.sets.some((s) => !s.done))
+  const focusIdx = Math.min(entryCount - 1, focusPick >= 0 ? focusPick : firstOpen >= 0 ? firstOpen : entryCount - 1)
+  const focusEntry = oneAtATime ? session.entries[focusIdx] : undefined
+  const focusDemo = focusEntry ? demoFor(focusEntry.exerciseId) : undefined
+  const focusNextSet = focusEntry ? focusEntry.sets.findIndex((s) => !s.done) : -1
+  const focusIsLast = focusIdx >= entryCount - 1
+
+  function focusAdvance() {
+    if (!focusEntry) return
+    if (focusNextSet >= 0) {
+      patchSet(focusEntry.exerciseId, focusNextSet, { done: true })
+      handleCheckedOn(focusEntry.exerciseId, focusNextSet)
+    } else if (focusIsLast) setFinishOpen(true)
+    else setFocusPick(focusIdx + 1)
+  }
+
+  function flagHurt() {
+    if (!focusEntry) return
+    updateSession(session!.id, { hurt: [...new Set([...(session!.hurt ?? []), focusEntry.exerciseId])] })
+    setHurtOpen(true)
+  }
+
   return (
     <div className="p-4 pb-24 space-y-4">
       <header className="space-y-2">
@@ -380,6 +410,16 @@ export default function ActiveSession({ sessionId, onExit }: ActiveSessionProps)
             Finish
           </Button>
         </div>
+        {focus && entryCount > 0 && (
+          <div className="flex items-center justify-between text-xs">
+            <span className="font-bold text-slate-300">
+              {oneAtATime ? `Exercise ${focusIdx + 1} of ${entryCount}` : `${entryCount} exercises`}
+            </span>
+            <button type="button" onClick={() => setOneAtATime(!oneAtATime)} className="font-semibold text-emerald-400">
+              {oneAtATime ? 'Show the whole list' : 'One at a time'}
+            </button>
+          </div>
+        )}
         <div className="h-1.5 rounded-full bg-slate-800 overflow-hidden">
           <div
             className="h-full bg-emerald-500 transition-all"
@@ -387,6 +427,29 @@ export default function ActiveSession({ sessionId, onExit }: ActiveSessionProps)
           />
         </div>
       </header>
+
+      {focusEntry && focusDemo && (
+        <button
+          type="button"
+          onClick={() => setDetailId(focusEntry.exerciseId)}
+          className="block w-full overflow-hidden rounded-3xl bg-white"
+          aria-label="Open the full guide"
+        >
+          {focusDemo.kind === 'video' ? (
+            <video src={focusDemo.url} autoPlay muted loop playsInline className="mx-auto h-56 object-contain" />
+          ) : (
+            <img
+              key={focusDemo.url}
+              src={focusDemo.url}
+              alt=""
+              referrerPolicy="no-referrer"
+              onError={(e) => ((e.currentTarget.parentElement as HTMLElement).style.display = 'none')}
+              className="mx-auto h-56 object-contain"
+            />
+          )}
+          <span className="block bg-slate-900 py-1.5 text-[11px] text-slate-400">Tap for the full guide</span>
+        </button>
+      )}
 
       <div className="space-y-3">
         {session.entries.length === 0 ? (
@@ -400,6 +463,7 @@ export default function ActiveSession({ sessionId, onExit }: ActiveSessionProps)
             const topWeight = Math.max(0, ...entry.sets.map((s) => s.weight))
             const routineNote = routine?.items.find((it) => it.exerciseId === entry.exerciseId)?.note
             const displayNote = entry.note ?? routineNote
+            if (focusEntry && entryIdx !== focusIdx) return null
             return (
               <Card key={entry.exerciseId}>
                 <div className="flex items-center justify-between gap-2 mb-2">
@@ -408,7 +472,7 @@ export default function ActiveSession({ sessionId, onExit }: ActiveSessionProps)
                     onClick={() => setDetailId(entry.exerciseId)}
                     className="flex min-w-0 items-center gap-1.5 text-left"
                   >
-                    {demoFor(entry.exerciseId)?.kind === 'gif' && (
+                    {!focusEntry && demoFor(entry.exerciseId)?.kind === 'gif' && (
                       <img
                         src={demoFor(entry.exerciseId)!.url}
                         alt=""
@@ -504,6 +568,40 @@ export default function ActiveSession({ sessionId, onExit }: ActiveSessionProps)
           })
         )}
 
+        {focusEntry && (
+          <div className="space-y-2">
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={flagHurt}
+                className="flex-1 rounded-2xl border border-rose-400/40 bg-rose-500/10 py-4 text-sm font-black text-rose-300"
+              >
+                It hurts
+              </button>
+              <button
+                type="button"
+                onClick={focusAdvance}
+                className="flex-[2] rounded-2xl bg-emerald-400 py-4 text-base font-black text-slate-950"
+                style={{ boxShadow: '0 6px 0 #047857' }}
+              >
+                {focusNextSet >= 0
+                  ? `Set ${focusNextSet + 1}${focusEntry.sets[focusNextSet].side ? ` ${focusEntry.sets[focusNextSet].side}` : ''} done`
+                  : focusIsLast
+                    ? 'Finish session'
+                    : 'Next exercise'}
+              </button>
+            </div>
+            <div className="flex justify-between text-xs font-semibold text-slate-400">
+              <button type="button" disabled={focusIdx === 0} onClick={() => setFocusPick(focusIdx - 1)} className="py-2 disabled:opacity-30">
+                ‹ Previous
+              </button>
+              <button type="button" disabled={focusIsLast} onClick={() => setFocusPick(focusIdx + 1)} className="py-2 disabled:opacity-30">
+                Skip ahead ›
+              </button>
+            </div>
+          </div>
+        )}
+
         {!session.routineId && (
           <Button variant="ghost" full onClick={() => setPickerOpen(true)}>
             + Add exercise
@@ -542,7 +640,40 @@ export default function ActiveSession({ sessionId, onExit }: ActiveSessionProps)
 
       <PRToast celebration={prCelebration} units={units} onDone={() => setPrCelebration(null)} />
 
-      <ExerciseDetailSheet exerciseId={detailId} onClose={() => setDetailId(null)} />
+      <ExerciseDetailSheet exerciseId={detailId} onClose={() => setDetailId(null)} rehab={focus} />
+
+      <Sheet open={hurtOpen} onClose={() => setHurtOpen(false)} title="Stop and check">
+        <div className="space-y-3">
+          <p className="text-sm text-slate-300">
+            Flagged. A dull working ache at 3 or under is expected. Sharp or pinpoint pain at the injury means stop this
+            move.
+          </p>
+          <Button variant="ghost" full onClick={() => setHurtOpen(false)}>
+            It's an ache. Ease off and carry on
+          </Button>
+          <Button
+            variant="primary"
+            full
+            onClick={() => {
+              if (focusEntry) setEntryNote(focusEntry.exerciseId, 'Stopped: it hurt')
+              if (!focusIsLast) setFocusPick(focusIdx + 1)
+              setHurtOpen(false)
+            }}
+          >
+            Skip this move
+          </Button>
+          <Button
+            variant="danger"
+            full
+            onClick={() => {
+              setHurtOpen(false)
+              setFinishOpen(true)
+            }}
+          >
+            End the session here
+          </Button>
+        </div>
+      </Sheet>
 
       <PlateCalculatorSheet
         open={plateWeight !== null}

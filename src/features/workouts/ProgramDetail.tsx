@@ -9,11 +9,14 @@ import { rewardPot } from './rewardPot'
 import { gateBlocks, previousWeekDay, programSessions } from './checkIn'
 import CheckInCard from './CheckInCard'
 import { planUpdateFor } from './planUpdate'
-import { levels, milestones, nextStreakGoal, symmetryHistory, weekStrip } from './game'
+import { levels, milestones, nextStreakGoal, symmetry, symmetryHistory, weekStrip } from './game'
 import RehabToday from '../rehab/RehabToday'
 import PathMap from '../rehab/PathMap'
 import BadgeGrid from '../rehab/BadgeGrid'
 import { PainBars, SymmetryTrend } from '../rehab/Charts'
+import StreakCalendar from '../rehab/StreakCalendar'
+import CoachTab from '../rehab/CoachTab'
+import { Flame, Map as MapIcon, Medal, MessageCircle, Sun, TrendingUp } from 'lucide-react'
 import '../rehab/rehab.css'
 import ProgramExtras from './ProgramExtras'
 import { PROGRAM_TEMPLATES } from '../../data/programs'
@@ -31,12 +34,14 @@ type ProgramDetailProps = {
   onRestarted?: (programId: string) => void
 }
 
-type DashTab = 'today' | 'map' | 'progress' | 'plan'
-const DASH_TABS: { id: DashTab; label: string }[] = [
-  { id: 'today', label: 'Today' },
-  { id: 'map', label: 'Map' },
-  { id: 'progress', label: 'Progress' },
-  { id: 'plan', label: 'Plan' },
+type DashTab = 'today' | 'map' | 'streak' | 'progress' | 'badges' | 'plan'
+const DASH_TABS: { id: DashTab; label: string; Icon: typeof Flame }[] = [
+  { id: 'today', label: 'Today', Icon: Sun },
+  { id: 'map', label: 'Map', Icon: MapIcon },
+  { id: 'streak', label: 'Streak', Icon: Flame },
+  { id: 'progress', label: 'Progress', Icon: TrendingUp },
+  { id: 'badges', label: 'Badges', Icon: Medal },
+  { id: 'plan', label: 'Coach', Icon: MessageCircle },
 ]
 
 export default function ProgramDetail({
@@ -171,6 +176,10 @@ export default function ProgramDetail({
   const dailyDoneToday = sessions.some((s) => s.finishedAt != null && s.date === today && s.routineId === dailyRoutine?.id)
 
   const doneCount = program.completedDayIds.length
+  function repeatWeek(week: number) {
+    const ids = new Set(program!.days.filter((d) => d.week === week).map((d) => d.id))
+    updateProgram(program!.id, { completedDayIds: program!.completedDayIds.filter((id) => !ids.has(id)) })
+  }
   const total = program.days.length
   const pct = total > 0 ? Math.round((doneCount / total) * 100) : 0
 
@@ -179,7 +188,7 @@ export default function ProgramDetail({
     <div className="p-4 pb-24 space-y-4">
       {dashboard ? (
         <>
-          <div className="grid grid-cols-4 gap-1 rounded-2xl bg-slate-900 p-1" role="tablist">
+          <div className="grid grid-cols-6 gap-1 rounded-2xl bg-slate-900 p-1" role="tablist">
             {DASH_TABS.map((t) => (
               <button
                 key={t.id}
@@ -187,10 +196,11 @@ export default function ProgramDetail({
                 role="tab"
                 aria-selected={tab === t.id}
                 onClick={() => setTab(t.id)}
-                className={`rounded-xl py-2.5 text-xs font-black ${
+                className={`flex flex-col items-center gap-0.5 rounded-xl py-2 text-[10px] font-black ${
                   tab === t.id ? 'bg-white text-slate-950' : 'text-slate-400 active:bg-slate-800'
                 }`}
               >
+                <t.Icon size={17} />
                 {t.label}
               </button>
             ))}
@@ -263,6 +273,8 @@ export default function ProgramDetail({
           onStart={() => nextDay && startDay(nextDay)}
           onStartDaily={startDaily}
           onOpenMap={() => setTab('map')}
+          sym={symmetry(program, sessions)}
+          onOpenProgress={() => setTab('progress')}
         />
       )}
 
@@ -362,15 +374,46 @@ export default function ProgramDetail({
         <PathMap
           program={program}
           routines={routines}
+          sessions={sessions}
           levels={levelStates}
           nextDay={nextDay}
           onStart={startDay}
-          onRepeatWeek={(week) => {
-            const ids = new Set(program.days.filter((d) => d.week === week).map((d) => d.id))
-            updateProgram(program.id, { completedDayIds: program.completedDayIds.filter((id) => !ids.has(id)) })
-          }}
+          onRepeatWeek={repeatWeek}
         />
       )}
+
+      {dashboard && tab === 'streak' && (
+        <StreakCalendar program={program} pot={pot} sessions={sessions} dailyRoutine={dailyRoutine} onStartDaily={startDaily} />
+      )}
+
+      {dashboard && tab === 'badges' && (
+        <>
+          <BadgeGrid badges={milestones(program, sessions, pot)} next={nextStreakGoal(program, sessions)} />
+          <section className="rehab-rise space-y-1.5 rounded-3xl bg-emerald-400/10 p-4 text-sm text-slate-200">
+            <p className="text-lg font-black text-emerald-300">Program total</p>
+            <p className="flex justify-between">
+              <span>Workouts done</span>
+              <b>
+                {doneCount} of {program.days.length}
+              </b>
+            </p>
+            <p className="flex justify-between">
+              <span>Days shown up</span>
+              <b>{pot?.daysShownUp ?? 0}</b>
+            </p>
+            {pot && (
+              <p className="flex justify-between">
+                <span>Banked</span>
+                <b className="text-amber-300">
+                  ${pot.earned} of ${pot.cap}
+                </b>
+              </p>
+            )}
+          </section>
+        </>
+      )}
+
+      {dashboard && tab === 'plan' && <CoachTab program={program} pot={pot} levels={levelStates} onRepeatWeek={repeatWeek} />}
 
       {!dashboard &&
         levelStates.map((level) => {
@@ -452,7 +495,6 @@ export default function ProgramDetail({
 
       {dashboard && tab === 'progress' && (
         <>
-          <BadgeGrid badges={milestones(program, sessions, pot)} next={nextStreakGoal(program, sessions)} />
           <SymmetryTrend points={symmetryHistory(program, sessions)} />
           <PainBars
             values={programSessions(program, sessions)
@@ -462,7 +504,7 @@ export default function ProgramDetail({
         </>
       )}
       {show('progress') && <ProgramExtras program={program} pot={pot} section="progress" hideMilestones={dashboard} />}
-      {show('plan') && <ProgramExtras program={program} pot={pot} section="plan" />}
+      {!dashboard && <ProgramExtras program={program} pot={pot} section="plan" />}
 
       {show('plan') && canRestart && onRestarted && (
         <div className="space-y-1.5 pt-2">

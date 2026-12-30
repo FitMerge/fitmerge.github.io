@@ -13,9 +13,13 @@ import { Dumbbell, Timer } from 'lucide-react'
 import { useWorkoutsStore } from '../../store/workouts'
 import { formatElapsed } from './utils'
 
+import { isRehabSession, rehabProgram } from '../rehab/rehabProgram'
+
 export default function ActiveWorkoutBar() {
   const activeSessionId = useWorkoutsStore((s) => s.activeSessionId)
   const sessions = useWorkoutsStore((s) => s.sessions)
+  const programs = useWorkoutsStore((s) => s.programs)
+  const activeProgramId = useWorkoutsStore((s) => s.activeProgramId)
   const rest = useWorkoutsStore((s) => s.restTimer)
   const navigate = useNavigate()
   const { pathname } = useLocation()
@@ -35,6 +39,8 @@ export default function ActiveWorkoutBar() {
 
   const session = activeSessionId ? sessions.find((s) => s.id === activeSessionId) : undefined
   if (!session || pathname.startsWith('/workouts')) return null
+  // The Rehab tab shows its own sessions full-screen, so the bar would only cover them.
+  if (pathname.startsWith('/rehab') && isRehabSession(rehabProgram(programs, activeProgramId), session)) return null
 
   const restLeft = rest ? Math.max(0, Math.ceil((rest.endsAt - now) / 1000)) : null
   const resting = restLeft !== null

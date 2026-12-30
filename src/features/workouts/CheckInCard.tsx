@@ -4,6 +4,14 @@ import Card from '../../components/Card'
 import { useWorkoutsStore } from '../../store/workouts'
 import { isoToLabel, todayISO } from '../../lib/date'
 import { pendingCheckIns, progressionAdvice, programSessions } from './checkIn'
+import type { PainKind } from '../../types'
+
+const PAIN_KINDS: { id: PainKind; label: string; warn?: boolean }[] = [
+  { id: 'effort', label: 'Muscle effort' },
+  { id: 'ache', label: 'Dull ache' },
+  { id: 'sharp', label: 'Sharp', warn: true },
+  { id: 'site', label: 'At the injury', warn: true },
+]
 
 type Props = {
   programId: string
@@ -54,7 +62,12 @@ export default function CheckInCard({ programId, compact }: Props) {
   )
 
   if (!program?.checkIn) return null
-  const asking = pending.pain || pending.soreness
+  // Once today's pain has a number above zero, ask what it felt like.
+  const mine = programSessions(program, sessions)
+  const latest = mine[mine.length - 1]
+  const kindFor =
+    latest && latest.date === todayISO() && (latest.painDuring ?? 0) > 0 && latest.painKind == null ? latest : undefined
+  const asking = pending.pain || pending.soreness || kindFor
   if (compact && !asking) return null
   if (!asking && !advice) return null
 
@@ -81,7 +94,27 @@ export default function CheckInCard({ programId, compact }: Props) {
         </div>
       )}
 
-      {asking && <p className="text-[11px] text-slate-500">0 is none, 10 is the worst you can imagine.</p>}
+      {kindFor && (
+        <div className="space-y-1.5">
+          <p className="text-sm text-slate-100">What kind of pain was it?</p>
+          <div className="grid grid-cols-2 gap-1.5">
+            {PAIN_KINDS.map((k) => (
+              <button
+                key={k.id}
+                type="button"
+                onClick={() => updateSession(kindFor.id, { painKind: k.id })}
+                className={`rounded-lg py-2.5 text-xs font-semibold ${
+                  k.warn ? 'bg-rose-500/15 text-rose-300' : 'bg-slate-800 text-slate-200'
+                }`}
+              >
+                {k.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {(pending.pain || pending.soreness) && <p className="text-[11px] text-slate-500">0 is none, 10 is the worst you can imagine.</p>}
 
       {advice && (
         <p className={`text-xs ${advice.hold ? 'text-rose-300' : 'text-slate-400'}`}>

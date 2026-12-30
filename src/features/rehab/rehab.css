@@ -1,10 +1,12 @@
+/* Entrance animations move things but never hide them, so a stalled animation
+   cannot leave a card invisible. */
 /* Motion for the Rehab tab. Everything here is decoration: with reduced motion
    on, the screens read the same, just still. */
 @keyframes rehab-pulse { 0% { transform: scale(1); opacity: .55 } 100% { transform: scale(1.75); opacity: 0 } }
 @keyframes rehab-float { 0%, 100% { transform: translateY(0) } 50% { transform: translateY(-5px) } }
 @keyframes rehab-shimmer { 0% { transform: translateX(-120%) } 60%, 100% { transform: translateX(220%) } }
-@keyframes rehab-pop { 0% { transform: scale(.4); opacity: 0 } 70% { transform: scale(1.12); opacity: 1 } 100% { transform: scale(1) } }
-@keyframes rehab-rise { 0% { transform: translateY(14px); opacity: 0 } 100% { transform: translateY(0); opacity: 1 } }
+@keyframes rehab-pop { 0% { transform: scale(.6) } 70% { transform: scale(1.1) } 100% { transform: scale(1) } }
+@keyframes rehab-rise { 0% { transform: translateY(14px) } 100% { transform: translateY(0) } }
 @keyframes rehab-confetti { 0% { transform: translate3d(0, -12vh, 0) rotate(0) } 100% { transform: translate3d(var(--drift), 110vh, 0) rotate(720deg) } }
 @keyframes rehab-flicker { 0%, 100% { transform: scale(1) rotate(-2deg) } 50% { transform: scale(1.08) rotate(2deg) } }
 

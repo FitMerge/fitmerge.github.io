@@ -18,6 +18,8 @@ type ExerciseDetailSheetProps = {
   onClose: () => void
   /** Optional callback to jump to the full progress chart for this exercise. */
   onViewProgress?: (exerciseId: string) => void
+  /** Rehab sessions: add what it should feel like, when to stop, and a way to ask. */
+  rehab?: boolean
 }
 
 type BestSet = { est1RM: number; weight: number; reps: number; sessions: number }
@@ -42,7 +44,8 @@ function bestSetFor(sessions: WorkoutSession[], exerciseId: string): BestSet | n
   return best ? { ...best, sessions: count } : null
 }
 
-export default function ExerciseDetailSheet({ exerciseId, onClose, onViewProgress }: ExerciseDetailSheetProps) {
+export default function ExerciseDetailSheet({ exerciseId, onClose, onViewProgress, rehab }: ExerciseDetailSheetProps) {
+  const [asked, setAsked] = useState(false)
   const sessions = useWorkoutsStore((s) => s.sessions)
   const units = useSettingsStore((s) => s.units)
   const unitLabel = weightUnitLabel(units)
@@ -163,6 +166,40 @@ export default function ExerciseDetailSheet({ exerciseId, onClose, onViewProgres
               ))}
             </ol>
           </div>
+        )}
+
+        {rehab && (
+          <>
+            <div className="rounded-xl bg-emerald-500/10 p-3">
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-emerald-400">You should feel</h3>
+              <p className="mt-1 text-sm text-slate-200">
+                Steady effort{primary.length > 0 ? ` in the ${primary.map(muscleLabel).join(', ').toLowerCase()}` : ''}. A dull,
+                working burn that fades when you stop is fine.
+              </p>
+            </div>
+            <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-3">
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-rose-300">Stop if</h3>
+              <p className="mt-1 text-sm text-slate-200">
+                The pain is sharp, pinpoint at the injury, climbs past 3 out of 10, or lingers after the set.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={async () => {
+                const q = `I'm doing ${exercise.name} in a shoulder return-to-strength program. Steps I was given: ${steps.join(' ')} What should I watch for, and how do I make it easier or harder?`
+                try {
+                  await navigator.clipboard.writeText(q)
+                  setAsked(true)
+                  window.setTimeout(() => setAsked(false), 2500)
+                } catch {
+                  window.prompt('Copy this question', q)
+                }
+              }}
+              className="w-full rounded-xl bg-slate-800 py-3 text-sm font-semibold text-slate-100"
+            >
+              {asked ? 'Question copied. Paste it into Claude' : 'Ask Claude about this move'}
+            </button>
+          </>
         )}
       </div>
     </Sheet>

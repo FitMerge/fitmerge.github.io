@@ -105,6 +105,8 @@ export type Program = {
   levels?: ProgramLevel[]
   /** Chosen in the app, never shipped in a template: which side is coming back. */
   recoveringSide?: 'L' | 'R'
+  /** Calls made on the plan (by you, Claude or a PT), newest last. */
+  decisions?: CoachDecision[]
   /** When this was last changed, so sync can keep the newer copy. */
   updatedAt?: number
 }
@@ -152,6 +154,10 @@ export type WorkoutSession = {
   entries: WorkoutSessionEntry[]
   /** Worst pain during the session, 0 to 10. Asked only by programs with checkIn. */
   painDuring?: number
+  /** What the worst pain felt like. Sharp or at-the-injury pain means hold. */
+  painKind?: PainKind
+  /** Exercises flagged with "It hurts" during the session. */
+  hurt?: string[]
   /** Soreness the morning after, 0 to 10. */
   sorenessNextDay?: number
   /** When this was last changed, so sync can keep the newer copy. */
@@ -283,3 +289,7 @@ export type SavedMeal = {
   name: string
   items: SavedMealItem[]
 }
+
+export type PainKind = 'effort' | 'ache' | 'sharp' | 'site'
+
+export type CoachDecision = { week: number; choice: 'up' | 'repeat' | 'back'; note?: string; date: string }

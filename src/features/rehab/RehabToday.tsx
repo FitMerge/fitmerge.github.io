@@ -3,7 +3,8 @@ import { Check, ChevronRight, Flame, PiggyBank, Play, Timer } from 'lucide-react
 import { demoFor } from '../../data/exerciseMedia'
 import { getExerciseById } from '../../data/exercises'
 import { todayISO } from '../../lib/date'
-import { weekStrip, type LevelState } from '../workouts/game'
+import { weekStrip, type LevelState, type SymmetryRow } from '../workouts/game'
+import { choiceLabel } from './CoachTab'
 import type { RewardPot } from '../workouts/rewardPot'
 import type { Program, ProgramDay, Routine } from '../../types'
 import { levelColor } from './theme'
@@ -20,6 +21,9 @@ type Props = {
   onStart: () => void
   onStartDaily: () => void
   onOpenMap: () => void
+  /** Latest left-vs-right numbers, once a recovering side is chosen. */
+  sym: SymmetryRow[]
+  onOpenProgress: () => void
 }
 
 /** Rough session length: time under load plus the planned rests. */
@@ -72,7 +76,11 @@ export default function RehabToday({
   onStart,
   onStartDaily,
   onOpenMap,
+  sym,
+  onOpenProgress,
 }: Props) {
+  const rows = sym.filter((r) => r.pct != null).slice(0, 3)
+  const decision = program.decisions?.[program.decisions.length - 1]
   const current = levels.find((l) => l.status === 'current') ?? levels[levels.length - 1]
   const color = levelColor(current?.week ?? 1)
   const done = program.completedDayIds.length
@@ -217,6 +225,39 @@ export default function RehabToday({
           <p className="text-lg font-black text-white">Program complete</p>
           <p className="text-xs text-slate-300">Every workout is done. Go spend the pot.</p>
         </section>
+      )}
+
+      {decision && (
+        <p className="rounded-2xl border border-sky-400/25 bg-sky-400/10 px-3.5 py-2.5 text-xs text-slate-200">
+          <span className="font-black text-sky-300">Coach call, level {decision.week}:</span> {choiceLabel(decision.choice)}
+          {decision.note ? `. ${decision.note}` : ''}
+        </p>
+      )}
+
+      {rows.length > 0 && (
+        <button
+          type="button"
+          onClick={onOpenProgress}
+          className="rehab-rise block w-full space-y-2.5 rounded-2xl border border-white/10 bg-slate-900/70 p-3.5 text-left"
+        >
+          <span className="flex justify-between text-[11px] font-black uppercase tracking-widest text-slate-400">
+            <span>Recovering side vs the other</span>
+            <span>goal 90%</span>
+          </span>
+          {rows.map((r) => (
+            <span key={r.exerciseId} className="grid grid-cols-[5.5rem_1fr_2.5rem] items-center gap-2 text-xs">
+              <span className="truncate text-slate-300">{r.name}</span>
+              <span className="relative h-2.5 rounded-full bg-slate-800">
+                <span
+                  className={`block h-full rounded-full ${r.pct! >= 90 ? 'bg-emerald-400' : 'bg-amber-400'}`}
+                  style={{ width: `${Math.min(100, r.pct!)}%` }}
+                />
+                <span className="absolute -top-1 left-[90%] h-[18px] w-0.5 bg-white" />
+              </span>
+              <span className="text-right font-black text-white">{r.pct}%</span>
+            </span>
+          ))}
+        </button>
       )}
 
       {dailyRoutine && (

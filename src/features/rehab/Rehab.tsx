@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Bandage } from 'lucide-react'
 import Card from '../../components/Card'
@@ -9,7 +9,7 @@ import { useWorkoutsStore } from '../../store/workouts'
 import { todayISO } from '../../lib/date'
 import { rewardPot } from '../workouts/rewardPot'
 import { levels, milestones } from '../workouts/game'
-import { rehabProgram } from './rehabProgram'
+import { isRehabSession, rehabProgram } from './rehabProgram'
 import Celebration, { type Win } from './Celebration'
 import './rehab.css'
 import type { Program, WorkoutSession } from '../../types'
@@ -37,11 +37,21 @@ export default function Rehab() {
   const programs = useWorkoutsStore((s) => s.programs)
   const activeProgramId = useWorkoutsStore((s) => s.activeProgramId)
   const activeSessionId = useWorkoutsStore((s) => s.activeSessionId)
-  const [inSession, setInSession] = useState(false)
+  const program = rehabProgram(programs, activeProgramId)
+  // Coming back to the tab mid-workout lands straight back in it.
+  const [inSession, setInSession] = useState(() =>
+    isRehabSession(program, useWorkoutsStore.getState().sessions.find((s) => s.id === activeSessionId)),
+  )
   const [win, setWin] = useState<Win | null>(null)
   const before = useRef<Snapshot | null>(null)
 
-  const program = rehabProgram(programs, activeProgramId)
+  // A session resumed from another tab has no snapshot yet. Nothing is banked
+  // until it finishes, so taking it now measures the same thing.
+  useEffect(() => {
+    if (inSession && activeSessionId && program && !before.current) {
+      before.current = snapshot(program, useWorkoutsStore.getState().sessions, activeSessionId)
+    }
+  }, [inSession, activeSessionId, program])
 
   // What the session changed, measured against the snapshot taken as it began.
   function onSessionExit() {
@@ -67,7 +77,7 @@ export default function Rehab() {
   }
 
   if (inSession && activeSessionId) {
-    return <ActiveSession sessionId={activeSessionId} onExit={onSessionExit} />
+    return <ActiveSession sessionId={activeSessionId} onExit={onSessionExit} focus />
   }
 
   if (!program) {

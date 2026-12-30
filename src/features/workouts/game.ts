@@ -254,6 +254,9 @@ export function buildSummary(
   if (pot) lines.push(`Days shown up: ${pot.daysShownUp}. Current streak: ${pot.streak}.`)
   const advice = progressionAdvice(program, sessions)
   if (advice) lines.push(`App flag: ${advice.reason}`)
+  for (const d of program.decisions ?? []) {
+    lines.push(`Decision for week ${d.week} (${d.date}): ${d.choice === 'up' ? 'move up' : d.choice === 'repeat' ? 'repeat the week' : 'back off'}${d.note ? ` — ${d.note}` : ''}`)
+  }
 
   const rec = recoveryRows(program, sessions, health).slice(0, 10)
   if (rec.length > 0) {
@@ -281,7 +284,8 @@ export function buildSummary(
     lines.push('', 'Last sessions (best done set per exercise, weight x reps):')
     for (const s of last) {
       const routine = routines.find((r) => r.id === s.routineId)
-      lines.push(`${s.date} · ${routine?.name ?? s.name}`)
+      lines.push(`${s.date} · ${routine?.name ?? s.name}${s.painKind ? ` · pain type: ${s.painKind === 'site' ? 'at the injury' : s.painKind}` : ''}`)
+      if (s.hurt?.length) lines.push(`  Flagged "it hurts": ${s.hurt.map((id) => getExerciseById(id)?.name ?? id).join(', ')}`)
       for (const e of s.entries) {
         const done = e.sets.filter((x) => x.done)
         if (done.length === 0) {

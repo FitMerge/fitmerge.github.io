@@ -1,12 +1,14 @@
 import { useState } from 'react'
-import { Check, Dumbbell, Footprints, Gift, Lock, Play, RotateCcw, Trophy } from 'lucide-react'
+import { Check, CheckSquare, Dumbbell, Footprints, Gift, Lock, Play, RotateCcw, Square, Trophy } from 'lucide-react'
+import { PAIN_HOLD_ABOVE } from '../workouts/checkIn'
 import type { LevelState } from '../workouts/game'
-import type { Program, ProgramDay, Routine } from '../../types'
+import type { Program, ProgramDay, Routine, WorkoutSession } from '../../types'
 import { levelColor } from './theme'
 
 type Props = {
   program: Program
   routines: Routine[]
+  sessions: WorkoutSession[]
   levels: LevelState[]
   nextDay?: ProgramDay
   onStart: (day: ProgramDay) => void
@@ -16,16 +18,42 @@ type Props = {
 // Sideways offset of each stop, so the stops wind down the screen like a trail.
 const SWAY = [0, 46, 78, 46, 0, -46, -78, -46]
 
-export default function PathMap({ program, routines, levels, nextDay, onStart, onRepeatWeek }: Props) {
+/** What the plan itself asks for before the next level: the safety rules are the
+ * unlock conditions. A guide, not a lock; any stop can still be started. */
+function unlockRules(program: Program, sessions: WorkoutSession[], prev: LevelState, next: LevelState) {
+  const prevIds = new Set(prev.days.map((d) => d.id))
+  const done = sessions.filter((s) => s.finishedAt != null && s.programDayId != null && prevIds.has(s.programDayId))
+  const pains = done.filter((s) => s.painDuring != null)
+  const sores = done.filter((s) => s.sorenessNextDay != null)
+  const gates = [...new Set(next.days.map((d) => d.gate).filter((g): g is string => !!g))]
+  const rules: { label: string; ok: boolean }[] = []
+  if (gates.length > 0) {
+    rules.push({ label: 'Doctor or PT says OK to add load', ok: gates.every((g) => (program.gatesCleared ?? []).includes(g)) })
+  }
+  rules.push({
+    label: `Pain stayed at ${PAIN_HOLD_ABOVE} or less`,
+    ok: pains.length > 0 && pains.every((s) => s.painDuring! <= PAIN_HOLD_ABOVE && s.painKind !== 'sharp' && s.painKind !== 'site'),
+  })
+  rules.push({
+    label: 'No worse the next morning',
+    ok: sores.length > 0 && sores.every((s) => s.sorenessNextDay! <= PAIN_HOLD_ABOVE),
+  })
+  rules.push({ label: `All ${prev.days.length} workouts done (${prev.done} of ${prev.days.length})`, ok: prev.done >= prev.days.length })
+  return rules
+}
+
+export default function PathMap({ program, routines, sessions, levels, nextDay, onStart, onRepeatWeek }: Props) {
   const [open, setOpen] = useState<string | null>(nextDay?.id ?? null)
   const [confirmRepeat, setConfirmRepeat] = useState<number | null>(null)
   let step = 0
 
   return (
     <div className="space-y-6">
-      {levels.map((level) => {
+      {levels.map((level, li) => {
         const c = levelColor(level.week)
         const locked = level.status === 'locked'
+        const prev = levels[li - 1]
+        const rules = locked && prev?.status === 'current' ? unlockRules(program, sessions, prev, level) : null
         return (
           <section key={level.week} className="space-y-4">
             <div
@@ -60,6 +88,24 @@ export default function PathMap({ program, routines, levels, nextDay, onStart, o
                 </button>
               ) : null}
             </div>
+
+            {rules && (
+              <div className="rounded-2xl border border-white/10 bg-slate-900 p-3.5">
+                <p className="text-[11px] font-black uppercase tracking-widest text-slate-400">To unlock</p>
+                <ul className="mt-2 space-y-2">
+                  {rules.map((r) => (
+                    <li key={r.label} className="flex items-center gap-2.5 text-sm">
+                      {r.ok ? (
+                        <CheckSquare size={18} className="shrink-0 text-emerald-400" />
+                      ) : (
+                        <Square size={18} className="shrink-0 text-slate-600" />
+                      )}
+                      <span className={r.ok ? 'text-slate-100' : 'text-slate-400'}>{r.label}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
 
             <div className="flex flex-col items-center gap-5">
               {level.days.map((day) => {
