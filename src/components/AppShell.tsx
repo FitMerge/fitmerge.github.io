@@ -1,7 +1,9 @@
 import { Suspense, useState } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
-import { Home, UtensilsCrossed, Dumbbell, Scale, Activity, HeartPulse, Plus, Loader2 } from 'lucide-react'
+import { Home, UtensilsCrossed, Dumbbell, Scale, Activity, HeartPulse, Plus, Loader2, Bandage } from 'lucide-react'
 import ActionHub from '../features/assistant/ActionHub'
+import { useWorkoutsStore } from '../store/workouts'
+import { rehabProgram } from '../features/rehab/rehabProgram'
 import ActiveWorkoutBar from '../features/workouts/ActiveWorkoutBar'
 import { useGoalAutoCheck } from '../features/assistant/goalAutoCheck'
 import { useGarminSourceDetect } from '../features/settings/useGarminLink'
@@ -17,9 +19,15 @@ const tabs = [
   { to: '/performance', label: 'Perform', icon: Activity, end: false },
   { to: '/vitals', label: 'Vitals', icon: HeartPulse, end: false },
 ]
+const REHAB_TAB = { to: '/rehab', label: 'Rehab', icon: Bandage, end: false }
 
 export default function AppShell() {
   const navigate = useNavigate()
+  // The Rehab tab appears only while a recovery program is running, so nobody
+  // else's tab bar changes.
+  const hasRehab = useWorkoutsStore((s) => rehabProgram(s.programs, s.activeProgramId) != null)
+  const shown = hasRehab ? [...tabs.slice(0, 3), REHAB_TAB, ...tabs.slice(3)] : tabs
+  const split = hasRehab ? 4 : 3
   const [hubOpen, setHubOpen] = useState(false)
   // Data-driven goals: workout + gallon-of-water checks tick themselves.
   useGoalAutoCheck()
@@ -48,7 +56,7 @@ export default function AppShell() {
       <ActiveWorkoutBar />
       <nav className="border-t border-slate-800 bg-slate-950/90 backdrop-blur safe-bottom">
         <div className="max-w-md mx-auto w-full flex items-stretch justify-between px-1">
-          {tabs.slice(0, 3).map(({ to, label, icon: Icon, end }) => (
+          {shown.slice(0, split).map(({ to, label, icon: Icon, end }) => (
             <NavLink
               key={to}
               to={to}
@@ -77,7 +85,7 @@ export default function AppShell() {
             </button>
           </div>
 
-          {tabs.slice(3).map(({ to, label, icon: Icon, end }) => (
+          {shown.slice(split).map(({ to, label, icon: Icon, end }) => (
             <NavLink
               key={to}
               to={to}

@@ -12,7 +12,19 @@ import type { Program } from '../../types'
 const TARGET_PCT = 90
 
 /** Milestones, left-vs-right, recovery context and the copy-out summary. */
-export default function ProgramExtras({ program, pot }: { program: Program; pot: RewardPot | null }) {
+type Section = 'progress' | 'plan'
+
+export default function ProgramExtras({
+  program,
+  pot,
+  section,
+}: {
+  program: Program
+  pot: RewardPot | null
+  /** Show only one group; omit for everything. */
+  section?: Section
+}) {
+  const show = (s: Section) => !section || section === s
   const sessions = useWorkoutsStore((s) => s.sessions)
   const routines = useWorkoutsStore((s) => s.routines)
   const updateProgram = useWorkoutsStore((s) => s.updateProgram)
@@ -43,6 +55,7 @@ export default function ProgramExtras({ program, pot }: { program: Program; pot:
 
   return (
     <>
+      {show('progress') && (
       <Card className="space-y-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -67,8 +80,9 @@ export default function ProgramExtras({ program, pot }: { program: Program; pot:
           ))}
         </div>
       </Card>
+      )}
 
-      {program.checkIn && (
+      {show('progress') && program.checkIn && (
         <Card className="space-y-3">
           <div className="flex items-center gap-2">
             <Scale size={18} className="text-sky-400" />
@@ -125,7 +139,7 @@ export default function ProgramExtras({ program, pot }: { program: Program; pot:
         </Card>
       )}
 
-      {rec.length > 0 && (
+      {show('progress') && rec.length > 0 && (
         <Card>
           <details>
             <summary className="cursor-pointer text-sm font-semibold text-slate-200">
@@ -160,6 +174,7 @@ export default function ProgramExtras({ program, pot }: { program: Program; pot:
         </Card>
       )}
 
+      {show('plan') && (
       <Card className="space-y-2">
         <p className="text-sm font-semibold text-slate-200">Need a decision on the plan?</p>
         <p className="text-xs text-slate-400">
@@ -184,6 +199,7 @@ export default function ProgramExtras({ program, pot }: { program: Program; pot:
           </>
         )}
       </Card>
+      )}
     </>
   )
 }

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Check, ChevronLeft, Lock, Pencil, PiggyBank, RefreshCw } from 'lucide-react'
+import { Bandage, Check, ChevronLeft, Lock, Pencil, PiggyBank, RefreshCw } from 'lucide-react'
 import Card from '../../components/Card'
 import Button from '../../components/Button'
 import { useWorkoutsStore } from '../../store/workouts'
@@ -18,13 +18,32 @@ import type { ProgramDay, WorkoutSessionEntry } from '../../types'
 type ProgramDetailProps = {
   programId: string
   onStartSession: () => void
-  onEdit: () => void
+  onEdit?: () => void
+  /** Rehab tab layout: no back button, and the sections split across tabs. */
+  dashboard?: boolean
   onDone: () => void
   /** Called with the new program's id after "start over". */
   onRestarted?: (programId: string) => void
 }
 
-export default function ProgramDetail({ programId, onStartSession, onEdit, onDone, onRestarted }: ProgramDetailProps) {
+type DashTab = 'today' | 'map' | 'progress' | 'plan'
+const DASH_TABS: { id: DashTab; label: string }[] = [
+  { id: 'today', label: 'Today' },
+  { id: 'map', label: 'Map' },
+  { id: 'progress', label: 'Progress' },
+  { id: 'plan', label: 'Plan' },
+]
+
+export default function ProgramDetail({
+  programId,
+  onStartSession,
+  onEdit,
+  onDone,
+  onRestarted,
+  dashboard,
+}: ProgramDetailProps) {
+  const [tab, setTab] = useState<DashTab>('today')
+  const show = (t: DashTab) => !dashboard || tab === t
   const programs = useWorkoutsStore((s) => s.programs)
   const routines = useWorkoutsStore((s) => s.routines)
   const sessions = useWorkoutsStore((s) => s.sessions)
@@ -57,6 +76,13 @@ export default function ProgramDetail({ programId, onStartSession, onEdit, onDon
     program && PROGRAM_TEMPLATES.some((t) => (program.templateId ? t.id === program.templateId : t.name === program.name)),
   )
   const levelStates = useMemo(() => (program ? levels(program) : []), [program])
+  const currentLevel = levelStates.find((l) => l.status === 'current')
+  // A routine the program installed but never schedules is its short daily one.
+  const dailyRoutine = program
+    ? routines.find(
+        (r) => (program.routineIds ?? []).includes(r.id) && !program.days.some((d) => d.routineId === r.id),
+      )
+    : undefined
 
   if (!program) {
     return (
@@ -114,6 +140,27 @@ export default function ProgramDetail({ programId, onStartSession, onEdit, onDon
     onStartSession()
   }
 
+  function startDaily() {
+    if (!dailyRoutine) return
+    if (sessions.some((s) => s.id === activeSessionId && s.finishedAt == null)) return onStartSession()
+    setActiveProgram(program!.id)
+    startSession({
+      routineId: dailyRoutine.id,
+      name: `${program!.name} · ${dailyRoutine.name}`,
+      date: todayISO(),
+      startedAt: Date.now(),
+      entries: dailyRoutine.items.map((item) => ({
+        exerciseId: item.exerciseId,
+        sets: Array.from({ length: item.targetSets }, () => ({
+          reps: item.targetReps,
+          weight: lastWeightForExercise(sessions, item.exerciseId),
+          done: false,
+        })),
+      })),
+    })
+    onStartSession()
+  }
+
   const doneCount = program.completedDayIds.length
   const total = program.days.length
   const pct = total > 0 ? Math.round((doneCount / total) * 100) : 0
@@ -121,35 +168,77 @@ export default function ProgramDetail({ programId, onStartSession, onEdit, onDon
 
   return (
     <div className="p-4 pb-24 space-y-4">
-      <button
-        type="button"
-        onClick={onDone}
-        className="flex items-center gap-1 text-sm text-slate-400 active:text-slate-200"
-      >
-        <ChevronLeft size={16} /> Back
-      </button>
-
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-xl font-bold text-slate-100">{program.name}</h1>
-          <p className="text-sm text-slate-400">
-            {doneCount}/{total} workouts done
-          </p>
-        </div>
+      {dashboard ? (
+        <>
+          <div>
+            <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-emerald-400">
+              <Bandage size={14} /> Rehab
+            </p>
+            <h1 className="text-xl font-bold text-slate-100">{program.name}</h1>
+            <p className="text-sm text-slate-400">
+              {currentLevel
+                ? `Level ${currentLevel.week}${currentLevel.title ? ` · ${currentLevel.title}` : ''} · `
+                : ''}
+              {doneCount}/{total} workouts done
+            </p>
+          </div>
+          <div className="h-1.5 rounded-full bg-slate-800 overflow-hidden">
+            <div className="h-full bg-emerald-500 transition-all" style={{ width: `${pct}%` }} />
+          </div>
+          <div className="grid grid-cols-4 gap-1 rounded-xl bg-slate-900 p-1" role="tablist">
+            {DASH_TABS.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                aria-selected={tab === t.id}
+                onClick={() => setTab(t.id)}
+                className={`rounded-lg py-2 text-xs font-semibold ${
+                  tab === t.id ? 'bg-emerald-500 text-slate-950' : 'text-slate-400 active:bg-slate-800'
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+        </>
+      ) : (
+        <>
         <button
           type="button"
-          onClick={onEdit}
-          aria-label="Edit program"
-          className="shrink-0 w-9 h-9 rounded-full bg-slate-800 flex items-center justify-center text-slate-300 active:bg-slate-700"
+          onClick={onDone}
+          className="flex items-center gap-1 text-sm text-slate-400 active:text-slate-200"
         >
-          <Pencil size={16} />
+          <ChevronLeft size={16} /> Back
         </button>
-      </div>
 
-      <div className="h-1.5 rounded-full bg-slate-800 overflow-hidden">
-        <div className="h-full bg-emerald-500 transition-all" style={{ width: `${pct}%` }} />
-      </div>
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="text-xl font-bold text-slate-100">{program.name}</h1>
+            <p className="text-sm text-slate-400">
+              {doneCount}/{total} workouts done
+            </p>
+          </div>
+          {onEdit && (
+            <button
+              type="button"
+              onClick={onEdit}
+              aria-label="Edit program"
+              className="shrink-0 w-9 h-9 rounded-full bg-slate-800 flex items-center justify-center text-slate-300 active:bg-slate-700"
+            >
+              <Pencil size={16} />
+            </button>
+          )}
+        </div>
 
+        <div className="h-1.5 rounded-full bg-slate-800 overflow-hidden">
+          <div className="h-full bg-emerald-500 transition-all" style={{ width: `${pct}%` }} />
+        </div>
+        </>
+      )}
+
+      {show('today') && (
+        <>
       {planUpdate && (
         <Card className="space-y-2 border-emerald-500/40">
           <div className="flex items-center gap-2">
@@ -245,7 +334,22 @@ export default function ProgramDetail({ programId, onStartSession, onEdit, onDon
         </Card>
       )}
 
-      {levelStates.map((level) => {
+      {dailyRoutine && (
+        <Card className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="truncate text-sm font-medium text-slate-100">{dailyRoutine.name}</p>
+            <p className="text-xs text-slate-500">Every day, including rest days</p>
+          </div>
+          <Button variant="ghost" onClick={startDaily}>
+            Start
+          </Button>
+        </Card>
+      )}
+        </>
+      )}
+
+      {show('map') &&
+        levelStates.map((level) => {
         const hidden = level.status === 'locked' && !shownLocked.includes(level.week)
         return (
           <div key={level.week} className="space-y-2">
@@ -320,11 +424,12 @@ export default function ProgramDetail({ programId, onStartSession, onEdit, onDon
             )}
           </div>
         )
-      })}
+        })}
 
-      <ProgramExtras program={program} pot={pot} />
+      {show('progress') && <ProgramExtras program={program} pot={pot} section="progress" />}
+      {show('plan') && <ProgramExtras program={program} pot={pot} section="plan" />}
 
-      {canRestart && onRestarted && (
+      {show('plan') && canRestart && onRestarted && (
         <div className="space-y-1.5 pt-2">
           <button
             type="button"

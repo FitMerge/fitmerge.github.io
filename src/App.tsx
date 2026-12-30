@@ -7,6 +7,7 @@ import AppShell from './components/AppShell'
 const Dashboard = lazy(() => import('./features/dashboard/Dashboard'))
 const Diary = lazy(() => import('./features/nutrition/Diary'))
 const Workouts = lazy(() => import('./features/workouts/Workouts'))
+const Rehab = lazy(() => import('./features/rehab/Rehab'))
 const Weight = lazy(() => import('./features/health/Weight'))
 const Performance = lazy(() => import('./features/health/Performance'))
 const Vitals = lazy(() => import('./features/health/Vitals'))
@@ -33,6 +34,7 @@ export default function App() {
           <Route index element={<Dashboard />} />
           <Route path="nutrition" element={<Diary />} />
           <Route path="workouts" element={<Workouts />} />
+          <Route path="rehab" element={<Rehab />} />
           <Route path="weight" element={<Weight />} />
           <Route path="performance" element={<Performance />} />
           <Route path="vitals" element={<Vitals />} />
