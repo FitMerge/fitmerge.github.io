@@ -34,8 +34,25 @@ jobs:
   pull:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    permissions:
+      contents: read
+      actions: write # for the keep-alive step below
     steps:
       - uses: actions/checkout@v4
+
+      - name: Keep the Garmin schedules alive
+        # GitHub switches off scheduled workflows in a public repo after 60 days
+        # without a commit (it did, 2026-10-24, and the in-app "Pull from Garmin"
+        # button then failed with "cannot trigger a workflow_dispatch on a
+        # disabled workflow"). Re-enabling a workflow through the API restarts
+        # that 60-day clock, so each run renews both Garmin jobs.
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for wf in garmin-pull.yml garmin-link.yml; do
+            gh api -X PUT "repos/${{ github.repository }}/actions/workflows/$wf/enable"
+          done
 
       - uses: actions/setup-python@v5
         with:
